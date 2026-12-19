@@ -1,0 +1,194 @@
+@import 'tailwindcss';
+
+/* Retheme here. Ice and berry are Ahmed's two brand colours; the rest supports them. */
+@theme {
+  --font-sign: 'DIN Alternate', 'DIN Next', Bahnschrift, 'D-DIN', 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+
+  --color-ice: #b3e6fb;
+  --color-berry: #c21121;
+  --color-wall: #05080e; /* dark plaster */
+  --color-chalk: #f2f7fa; /* text on the wall and on berry */
+  --color-mist: #a9bac6; /* quiet text on the wall */
+  --color-deep: #10222d; /* text on ice */
+
+  --shadow-plate: 0 1px 2px rgb(16 34 45 / 0.25), 0 24px 48px -12px rgb(16 34 45 / 0.45);
+}
+
+html {
+  background: var(--color-wall);
+  scroll-behavior: smooth;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+::selection {
+  background: var(--color-berry);
+  color: var(--color-chalk);
+}
+
+/* ---------- Hero ---------- */
+
+.hero {
+  min-height: max(720px, 100svh);
+}
+
+/* Real, selectable text. The shader draws the visible letters in exactly the same place. */
+.sign-heading {
+  max-width: 9ch;
+  font-family: var(--font-sign);
+  font-size: clamp(64px, 11vw, 176px);
+  font-weight: 700;
+  line-height: 0.92;
+  letter-spacing: -0.01em;
+  color: transparent;
+}
+
+.hero-copy {
+  max-width: 34em;
+}
+
+@media (min-width: 860px) and (max-width: 1279px) {
+  .hero-copy {
+    max-width: 38vw;
+  }
+}
+
+/* Below this width the figure stands between the headline and the copy. */
+@media (max-width: 859px) {
+  .sign-heading {
+    margin-top: 72px;
+  }
+
+  .hero-copy {
+    margin-top: clamp(300px, 92vw, 460px);
+  }
+}
+
+.light-switch {
+  position: relative;
+  width: 40px;
+  height: 24px;
+  flex: none;
+  appearance: none;
+  cursor: pointer;
+  border-radius: 999px;
+  background: rgb(242 247 250 / 0.16);
+  transition: background-color 150ms;
+}
+
+.light-switch::before {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 16px;
+  height: 16px;
+  content: '';
+  border-radius: 999px;
+  background: var(--color-mist);
+  transition:
+    transform 150ms,
+    background-color 150ms,
+    box-shadow 150ms;
+}
+
+.light-switch:checked {
+  background: rgb(242 247 250 / 0.26);
+}
+
+.light-switch:checked::before {
+  background: var(--light);
+  box-shadow: 0 0 14px 2px var(--light);
+  transform: translateX(16px);
+}
+
+.dimmer {
+  width: 100%;
+  height: 44px;
+  appearance: none;
+  cursor: pointer;
+  background: linear-gradient(rgb(242 247 250 / 0.32), rgb(242 247 250 / 0.32)) center / 100% 2px no-repeat;
+}
+
+.dimmer::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  appearance: none;
+  border-radius: 999px;
+  background: var(--color-chalk);
+}
+
+.dimmer::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-chalk);
+}
+
+/* Shown only when WebGL is missing: one still bar, a wash, and the headline filled by CSS. */
+.still-wall {
+  background: radial-gradient(60% 55% at 28% 30%, rgb(87 194 255 / 0.28), transparent 70%);
+}
+
+.still-wall::before {
+  position: absolute;
+  top: 26%;
+  left: 4%;
+  width: 44%;
+  height: 4px;
+  content: '';
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 24px 4px var(--color-ice);
+  rotate: -2deg;
+}
+
+.still-figure {
+  position: absolute;
+  right: 22%;
+  bottom: 0;
+  width: auto;
+  height: 72%;
+}
+
+.hero:has(.still-wall) .sign-heading {
+  padding-bottom: 0.08em;
+  color: transparent;
+  background: linear-gradient(var(--color-chalk), #6f97ab);
+  background-clip: text;
+}
+
+@media (max-width: 859px) {
+  .still-figure {
+    top: 290px;
+    right: 50%;
+    bottom: auto;
+    height: max(300px, 42svh);
+    translate: 50% 0;
+  }
+
+  .still-wall::before {
+    top: 90px;
+    width: 88%;
+  }
+}
+
+/* ---------- Work ---------- */
+
+.project-scene {
+  perspective: 1400px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

@@ -1,0 +1,10 @@
+node_modules
+dist
+verify-output
+.DS_Store
+.env*
+.claude
+
+# Originals stay on this machine: client files, raw photos and the Blender figure.
+# Only the web-ready versions in public/ are published.
+assets-source
