@@ -1,11 +1,14 @@
 import { MotionConfig } from 'motion/react';
+import { About } from './components/about/About';
 import { Hero } from './components/hero/Hero';
+import { SmoothScroll } from './components/SmoothScroll';
 import { Profile } from './components/profile/Profile';
 import { Contact, FeaturedWork, MoreWork } from './components/work/Work';
 
 export function App() {
   return (
     <MotionConfig reducedMotion="user">
+      <SmoothScroll />
       <a href="#work" className="fixed top-3 left-3 z-40 -translate-y-24 rounded-full bg-ice px-5 py-3 text-wall focus:translate-y-0">
         Skip to the work
       </a>
@@ -13,6 +16,7 @@ export function App() {
         <Hero />
         <FeaturedWork />
         <MoreWork />
+        <About />
         <Profile />
       </main>
       <Contact />

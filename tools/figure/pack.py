@@ -23,7 +23,7 @@ CAMERA_Y = -3.02       # where headturn.py puts the camera
 DEPTH = (2.3, 3.7)     # nearest and furthest distance stored. Keep in step with figure.ts
 LEATHER_DARK, LEATHER_TOP, LEATHER_SIDE = 0.05, 0.70, 0.17
 LEATHER_CONTRAST, LEATHER_RIM, LEATHER_LEVEL = 2.3, 0.10, 0.80
-GRID = (145, 125)        # points across and down. Keep in step with figure.ts
+GRID = (257, 221)        # points across and down. Keep in step with figure.ts
 
 
 def extend(values, inside):

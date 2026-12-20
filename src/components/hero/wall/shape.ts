@@ -4,8 +4,8 @@ import type { Pose } from './pose';
  * Where every point of a rendered view sits when the head faces front. Mirrors tools/figure/headpose.py
  * and the camera in headturn.py: 1 is 35 cm, z is up and the face looks along -y.
  */
-export const GRID_COLUMNS = 145;
-export const GRID_ROWS = 125;
+export const GRID_COLUMNS = 257;
+export const GRID_ROWS = 221;
 /** x, y, z at rest, the share of the turn the point takes, then its place in the picture. */
 export const VALUES_PER_POINT = 6;
 

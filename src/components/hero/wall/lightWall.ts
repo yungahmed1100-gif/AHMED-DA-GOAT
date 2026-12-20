@@ -1,6 +1,7 @@
 import { FIGURE_HEIGHT, FIGURE_WIDTH, loadFigure } from './figure';
 import { FADE_SECONDS, FIXTURES, PHONE_WIDTH, STRIKE_SECONDS, defaultPlacements, nearestOnBar, strikeLevel, toSegment, type Placement, type Vec3 } from './fixtures';
-import { drawGlyphMask, type Box } from './glyphMask';
+import type { Box } from './glyphMask';
+import { createHeadline } from './headline';
 import { createRenderer, type FigurePose, type Lights, type Rect } from './renderer';
 import { FACING_FRONT, advance, poseGap, poseTowards, reachable, type Pose } from './pose';
 
@@ -21,6 +22,10 @@ interface Options {
 export interface LightWall {
   setFixture: (index: number, isOn: boolean) => void;
   setDimmer: (level: number) => void;
+  /** Lets the headline cycle through its phrases, or keeps the one it is on. */
+  setDecoding: (isOn: boolean) => void;
+  /** Nothing is drawn while the next section covers the wall. */
+  setCovered: (isCovered: boolean) => void;
   reset: () => void;
   destroy: () => void;
 }
@@ -43,14 +48,20 @@ interface Drag {
 const GRAB_RADIUS = 18;
 const END_SHARE = 0.08;
 const FIGURE_ASPECT = FIGURE_WIDTH / FIGURE_HEIGHT;
-const MAX_FIGURE_SHARE = 0.9;
+/** Height of the figure, as a share of the hero. More than one: it runs off the lower edge. */
+const FIGURE_SHARE = 1.3;
+/** Where the hair starts in the picture of the figure, as a share of its height. */
+const HAIR_TOP = 0.08;
+/** Pixels the hair reaches up into the empty lower edge of the header. */
+const HAIR_TUCK = 12;
+/** From the end of the longest phrase to the middle of the face, as a share of the width of the figure. Half the head is 0.152, half the glasses 0.139. */
+const TEXT_TO_FACE = 0.117;
 /** Half the width the head needs when it turns, as a share of the figure. A shoulder may pass behind the panel, the head may not. */
 const HEAD_HALF = 0.207;
-const HEAD_GAP = 12;
 /** Height of the eyes in the picture of the figure, as a share of it. */
 const EYE_LINE = 0.376;
 /** How far in front of the figure the cursor seems to be, in heights of the figure. Less makes the head turn further. */
-const CURSOR_DISTANCE = 0.75;
+const CURSOR_DISTANCE = 0.53;
 const TURN_EASE_MS = 105;
 /** Degrees. */
 const SETTLED = 0.02;
@@ -63,6 +74,7 @@ const scaled = (color: Vec3, factor: number): Vec3 => [color[0] * factor, color[
 export function createLightWall(elements: Elements, { isMotionReduced, figureBase }: Options): LightWall {
   const { canvas, section, header, heading, copy, panel } = elements;
   const renderer = createRenderer(canvas);
+  const headline = createHeadline({ heading, section, isMotionReduced });
 
   let placements: readonly Placement[] = [];
   let moved: ReadonlySet<number> = new Set();
@@ -85,6 +97,7 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
   let isWallDirty = true;
   let isFigureDirty = true;
   let isVisible = true;
+  let isCovered = false;
   let isDestroyed = false;
   let frame = 0;
   let previousFrame = 0;
@@ -138,24 +151,34 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
       fade = 0.68;
       return;
     }
-    const copyRight = copy.getBoundingClientRect().right - origin.left;
-    const left = Math.max(copyRight, letters?.right ?? 0);
+    // The figure fills the height and runs off the lower edge. The headline stands in front of it: the longest
+    // phrase reaches over the hair and the ear, never as far as the glasses. The panel covers only a shoulder.
     const right = panel.getBoundingClientRect().left - origin.left;
-    const widest = (right - left - HEAD_GAP) / (0.5 + HEAD_HALF);
-    const tall = Math.min(height * MAX_FIGURE_SHARE, height - headerBottom - 24, widest / FIGURE_ASPECT);
+    const textEnd = letters?.right ?? copy.getBoundingClientRect().right - origin.left;
+    const widest = (right - textEnd) / (HEAD_HALF + TEXT_TO_FACE);
+    const tall = Math.min(height * FIGURE_SHARE, widest / FIGURE_ASPECT);
     const wide = tall * FIGURE_ASPECT;
-    rect = { x: left + Math.max(widest - wide, 0) * 0.4, y: height - tall, width: wide, height: tall };
+    const face = textEnd + TEXT_TO_FACE * wide;
+    const top = Math.max(headerBottom - HAIR_TUCK - HAIR_TOP * tall, height - tall);
+    rect = { x: face - wide / 2, y: top, width: wide, height: tall };
     fade = 0.82;
   }
 
+  /** The hero may be sinking back under the next section, so it is measured at its full size. */
   function layout() {
+    const { transform } = section.style;
+    section.style.transform = 'none';
+    arrange();
+    section.style.transform = transform;
+  }
+
+  function arrange() {
     const origin = section.getBoundingClientRect();
     if (!origin.width || !origin.height) return;
     bounds = { width: origin.width, height: origin.height };
     renderer.resize(origin.width, origin.height);
-    const mask = drawGlyphMask(heading, section);
-    letters = mask?.box ?? null;
-    renderer.setLetters(mask);
+    letters = headline.measure();
+    renderer.setLetters(letters && headline.draw());
     const defaults = defaultPlacements({
       ...bounds,
       headerBottom: header.getBoundingClientRect().bottom - origin.top,
@@ -168,7 +191,7 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
       return { ...kept, x: clamp(kept.x, 0, bounds.width), y: clamp(kept.y, 0, bounds.height) };
     });
     placeFigure(origin.width, origin.height);
-    canvas.dataset.face = `${Math.round(rect.x + rect.width / 2)} ${Math.round(rect.y + rect.height * EYE_LINE)}`;
+    canvas.dataset.face = `${Math.round(rect.x + rect.width / 2)} ${Math.round(rect.y + rect.height * EYE_LINE)} ${Math.round(rect.height)}`;
     invalidate();
   }
 
@@ -181,14 +204,20 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
 
   function draw(now: number) {
     frame = 0;
-    if (isDestroyed || !isVisible || !placements.length) return;
+    if (isDestroyed || !isVisible || isCovered || !placements.length) return;
+    const elapsed = Math.min(now - previousFrame, MAX_FRAME_MS);
+    previousFrame = now;
+    if (!drag && headline.advance(elapsed)) {
+      renderer.setLetters(headline.draw());
+      isWallDirty = true;
+    }
+    canvas.dataset.headline = headline.state();
     const time = seconds();
     const wasBusy = power.some(({ mode }) => mode === 'striking' || mode === 'fading');
     const isBusy = settlePower(time);
     if (wasBusy) isWallDirty = true;
     canvas.dataset.lights = isBusy ? 'changing' : 'steady';
-    if (!isMotionReduced) easeTurn(Math.min(now - previousFrame, MAX_FRAME_MS));
-    previousFrame = now;
+    if (!isMotionReduced) easeTurn(elapsed);
 
     const lights = readLights(time);
     const pose: FigurePose | null = hasFigure ? { rect, fade, look } : null;
@@ -205,13 +234,14 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
   }
 
   function schedule() {
-    if (frame || isDestroyed || !isVisible) return;
+    if (frame || isDestroyed || !isVisible || isCovered) return;
     frame = requestAnimationFrame(draw);
   }
 
   function toSection(event: PointerEvent) {
     const origin = section.getBoundingClientRect();
-    return { x: event.clientX - origin.left, y: event.clientY - origin.top };
+    const scale = origin.width / bounds.width;      // below 1 while the hero sinks back
+    return { x: (event.clientX - origin.left) / scale, y: (event.clientY - origin.top) / scale };
   }
 
   function pick(x: number, y: number) {
@@ -348,6 +378,11 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
     setDimmer: (level) => {
       dimmer = level;
       invalidate();
+    },
+    setDecoding: headline.setRunning,
+    setCovered: (next) => {
+      isCovered = next;
+      schedule();
     },
     reset: () => {
       moved = new Set();

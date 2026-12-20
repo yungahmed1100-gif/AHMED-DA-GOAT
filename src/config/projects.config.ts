@@ -6,7 +6,7 @@ export interface Project {
   /** Size of the logo image. Leave out when the project has no logo. */
   logo?: { width: number; height: number; needsPlate?: boolean };
   film?: boolean;
-  url?: string;
+  url: string;
 }
 
 /** Images in public/work: <id>.webp, -720.webp, -phone.webp and -logo.webp. A film uses .mp4 and -poster.webp. */
@@ -34,6 +34,7 @@ export const featuredProjects: readonly Project[] = [
     kind: 'Learning platform',
     description: 'The Omani curriculum for grades 5 to 12, in Arabic first. Students learn, practise, test, and watch their mastery grow skill by skill.',
     logo: { width: 190, height: 200 },
+    url: 'https://madrasaty-zeta.vercel.app',
   },
   {
     id: 'ayn',
@@ -42,6 +43,7 @@ export const featuredProjects: readonly Project[] = [
     description: 'Arabic for adults, from first words to real conversation. Short lessons, dialects and a map of the culture.',
     film: true,
     logo: { width: 95, height: 200 },
+    url: 'https://ayn-platform-lovat.vercel.app',
   },
   {
     id: 'wild-muscat',
@@ -50,6 +52,7 @@ export const featuredProjects: readonly Project[] = [
     description: 'An Omani perfume house. Its scents come from the dunes, the mountains and the sea.',
     film: true,
     logo: { width: 268, height: 200, needsPlate: true },
+    url: 'https://wild-mct-website.vercel.app',
   },
   {
     id: 'royal-fish',
@@ -67,6 +70,7 @@ export const featuredProjects: readonly Project[] = [
     description: 'A fictional real estate agency. Its doors open onto 102 Muscat listings, a 3D tower and an AI assistant.',
     film: true,
     logo: { width: 200, height: 200 },
+    url: 'https://demo-reaestate-website.vercel.app',
   },
   {
     id: 'muscat-residence',
@@ -97,9 +101,9 @@ export const featuredProjects: readonly Project[] = [
 
 /** The list only needs <id>-720.webp. */
 export const moreProjects: readonly Project[] = [
-  { id: 'bznsbay', name: 'BznsBay', kind: 'Marketplace', description: 'Confidential buying and selling of established businesses in Oman.' },
+  { id: 'bznsbay', name: 'BznsBay', kind: 'Marketplace', description: 'Confidential buying and selling of established businesses in Oman.', url: 'https://bznsbay.vercel.app' },
   { id: 'readingjeel', name: 'ReadingJeel', kind: 'Online store', description: 'Digital children’s books in Arabic and English for families in Oman.', url: 'https://readingjeel.com' },
   { id: 'tarsheed', name: 'Tarsheed', kind: 'App prototype', description: 'Shows a household what its electricity costs and one change to try.', url: 'https://tarsheed-mvp.vercel.app' },
   { id: 'mekka-hijama', name: 'Mekka Hijama', kind: 'Clinic website', description: 'Arabic, English and Urdu for a clinic with 12 branches across Oman.', url: 'https://hijamamekka.com' },
-  { id: 'eyadati-plus', name: 'Eyadati Plus', kind: 'Concept website', description: 'A dental clinic site with a demo of a smart reception assistant.' },
+  { id: 'eyadati-plus', name: 'Eyadati Plus', kind: 'Concept website', description: 'A dental clinic site with a demo of a smart reception assistant.', url: 'https://eyadati-plus.vercel.app' },
 ];

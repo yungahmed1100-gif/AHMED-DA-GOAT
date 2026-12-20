@@ -48,16 +48,16 @@ export function ProjectCard({ project, index, isLast, isStacked }: ProjectCardPr
 
   return (
     <li ref={itemRef} id={project.id} onFocus={bringBack} className={isStacked ? `stack-item ${isLast ? 'stack-item-last' : ''}` : 'relative'}>
-      <motion.article ref={cardRef} style={{ scale }} className={`project-card isolate overflow-hidden bg-wall text-chalk ${isStacked ? 'stack-card' : 'py-16'} ${isStacked && index > 0 ? 'rounded-t-[28px] min-[860px]:rounded-t-[40px]' : ''}`}>
+      <motion.article ref={cardRef} style={{ scale }} className={`project-card isolate overflow-hidden bg-wall text-chalk ${isStacked ? 'stack-card' : 'py-16'} ${isStacked || index === 0 ? 'rounded-t-(--sheet-radius)' : ''}`}>
         <div className={`project-inner mx-auto grid max-w-[1440px] content-center items-center gap-x-16 gap-y-10 px-5 min-[600px]:gap-y-24 min-[600px]:px-10 ${isStacked ? 'h-svh' : ''} ${isMirrored ? 'lg:grid-cols-[1fr_2fr]' : 'lg:grid-cols-[2fr_1fr]'}`}>
           <div className={`project-stage relative ${isMirrored ? 'lg:order-2' : ''}`}>
             <LightBars isOn={isSettled} power={power} />
             <ProjectScene project={project} isMirrored={isMirrored} arrival={arrival} isCovered={isCovered} />
           </div>
           <motion.div style={{ y: copyRise }} className="project-copy">
-            <p className="text-[15px] text-mist">{project.kind}</p>
-            <h3 className="mt-2 font-sign text-[clamp(34px,4.2vw,64px)] leading-none font-bold text-ice">{project.name}</h3>
-            <p className="mt-4 max-w-[34em] text-base leading-relaxed text-pretty lg:mt-5 lg:text-[17px]">{project.description}</p>
+            <p className="text-note text-mist">{project.kind}</p>
+            <h3 className="mt-2 font-sign text-[clamp(44px,6.2vw,104px)] leading-[0.92] text-ice">{project.name}</h3>
+            <p className="mt-4 max-w-[23em] text-body text-pretty lg:mt-5">{project.description}</p>
             <VisitLink project={project} className="mt-2 text-ice lg:mt-4" />
           </motion.div>
         </div>

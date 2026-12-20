@@ -7,7 +7,7 @@ interface SiteConfig {
   brand: LinkName;
   nav: readonly LinkItem[];
   cta: LinkItem;
-  hero: { headline: string; description: string; primary: LinkItem; secondary: LinkItem };
+  hero: { headlines: readonly (readonly [string, string])[]; description: string; primary: LinkItem; secondary: LinkItem };
   work: { title: string; description: string; moreTitle: string };
   contact: { title: string; description: string; actions: readonly LinkItem[] };
 }
@@ -21,16 +21,22 @@ export const siteConfig: SiteConfig = {
   brand: { name: 'Ahmed Darwish', href: '#top' },
   nav: [
     { label: 'Selected work', href: '#work' },
-    { label: 'Tower film', href: '#parametric-tower' },
     { label: 'More work', href: '#more' },
+    { label: 'ABOUT ME', href: '#about' },
     { label: 'Profile', href: '#profile' },
   ],
   cta: { label: 'Get in touch', href: '#contact' },
   hero: {
-    headline: 'It’s AHMED.',
+    // Two lines each. The first one is what screen readers hear, and what stays put without animation.
+    headlines: [
+      ['It’s', 'AHMED.'],
+      ['Ideas in,', 'systems out.'],
+      ['Built to', 'be used.'],
+      ['Every pixel,', 'on purpose.'],
+    ],
     description: 'AI engineer and founder of BznsFlow. I build AI systems, web platforms and 3D films. The lights are yours to move.',
     primary: { label: 'See the work', href: '#work' },
-    secondary: { label: 'Watch the tower film', href: '#parametric-tower' },
+    secondary: { label: 'ABOUT ME', href: '#about' },
   },
   work: {
     title: 'Selected work',

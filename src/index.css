@@ -2,11 +2,25 @@
 
 /* Retheme here. Ice and berry are Ahmed's two brand colours; the rest supports them. */
 @theme {
-  --font-sign: 'DIN Alternate', 'DIN Next', Bahnschrift, 'D-DIN', 'Helvetica Neue', Arial, sans-serif;
-  --font-sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  /* One typeface, League Gothic, to match the wordmark: a narrow cut for titles, a wider one for everything else. Made by tools/fonts.py. */
+  --font-sign: Sign, 'Sign Fallback', sans-serif;
+  --font-label: Label, 'Label Fallback', sans-serif;
+  --font-sans: var(--font-label);
+
+  /* Running text. The letters are narrow and heavy, so they are set large and open. */
+  --text-note: 1.1875rem;
+  --text-note--line-height: 1.4;
+  --text-note--letter-spacing: 0.028em;
+  --text-body: 1.375rem;
+  --text-body--line-height: 1.42;
+  --text-body--letter-spacing: 0.028em;
+  --text-lead: clamp(1.5rem, 1.3rem + 0.6vw, 1.75rem);
+  --text-lead--line-height: 1.36;
+  --text-lead--letter-spacing: 0.022em;
 
   --color-ice: #b3e6fb;
   --color-berry: #c21121;
+  --color-berry-lit: #ff5a68; /* berry that has to read as light, on the wall */
   --color-wall: #05080e; /* dark plaster */
   --color-chalk: #f2f7fa; /* text on the wall and on berry */
   --color-mist: #a9bac6; /* quiet text on the wall */
@@ -15,12 +29,57 @@
   --shadow-plate: 0 1px 2px rgb(16 34 45 / 0.25), 0 24px 48px -12px rgb(16 34 45 / 0.45);
 }
 
+@font-face {
+  font-family: Sign;
+  src: url('/fonts/sign.woff2') format('woff2');
+  font-weight: 100 900; /* one weight, so the browser never thickens it */
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Label;
+  src: url('/fonts/label.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* Stand-ins with the same widths and heights, so nothing jumps when the fonts arrive. */
+@font-face {
+  font-family: 'Sign Fallback';
+  src: local('Arial');
+  size-adjust: 42.6%;
+  ascent-override: 226.9%;
+  descent-override: 54.5%;
+}
+
+@font-face {
+  font-family: 'Label Fallback';
+  src: local('Arial');
+  size-adjust: 55.5%;
+  ascent-override: 174.2%;
+  descent-override: 41.9%;
+}
+
+:root {
+  --sheet-radius: 28px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (min-width: 860px) {
+  :root {
+    --sheet-radius: 40px;
+  }
+}
+
 html {
   background: var(--color-wall);
   scroll-behavior: smooth;
 }
 
 body {
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  letter-spacing: 0.01em;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -34,41 +93,334 @@ body {
   color: var(--color-chalk);
 }
 
+/* ---------- Shared pieces ---------- */
+
+.title-1,
+.title-2 {
+  font-family: var(--font-sign);
+  line-height: 0.92;
+  letter-spacing: -0.005em;
+}
+
+.title-1 {
+  font-size: clamp(88px, 17vw, 272px);
+}
+
+.title-2 {
+  font-size: clamp(76px, 12vw, 196px);
+}
+
+/* Titles rise out of this edge. The padding leaves room for the tails of p and g. */
+.reveal-edge {
+  display: block;
+  overflow: clip;
+  padding-bottom: 0.18em;
+  margin-bottom: -0.18em;
+}
+
+/* Sections lie on each other like the project cards do. */
+.sheet {
+  position: relative;
+  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+  box-shadow: 0 -10px 40px rgb(16 34 45 / 0.16);
+}
+
+.sheet-lap {
+  margin-top: calc(-1 * var(--sheet-radius));
+}
+
+.pill {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 0.5rem;
+  overflow: hidden;
+  padding-inline: 1.5rem;
+  border-radius: 999px;
+  font-family: var(--font-label);
+  font-size: 1.3125rem;
+  letter-spacing: 0.01em;
+  transition:
+    color 200ms,
+    transform 200ms var(--ease-out);
+}
+
+.pill::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: '';
+  background: var(--color-chalk);
+  transform: translateY(102%);
+  transition: transform 450ms var(--ease-out);
+}
+
+.pill-solid {
+  color: var(--color-wall);
+  background: var(--color-ice);
+}
+
+.pill-line {
+  box-shadow: inset 0 0 0 1px rgb(242 247 250 / 0.35);
+}
+
+.pill:active {
+  transform: scale(0.97);
+}
+
+.link {
+  position: relative;
+  display: inline-flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.link::after {
+  position: absolute;
+  top: calc(50% + 0.72em);
+  right: 0;
+  left: 0;
+  height: 1px;
+  content: '';
+  background: currentcolor;
+  transform-origin: left;
+}
+
+.link svg,
+.pill svg,
+.zoom,
+.lift,
+.nudge {
+  transition: transform 450ms var(--ease-out);
+}
+
+.work-row {
+  position: relative;
+  isolation: isolate;
+}
+
+.work-row::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 -16px;
+  content: '';
+  border-radius: 12px;
+  background: rgb(5 8 14 / 0.18);
+  opacity: 0;
+  transition: opacity 300ms;
+}
+
+@keyframes underline {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Pointing and focusing with the keyboard look the same. */
+.pill:focus-visible {
+  color: var(--color-wall);
+}
+
+.pill:focus-visible::before {
+  transform: none;
+}
+
+.link:focus-visible::after {
+  animation: underline 500ms var(--ease-out);
+}
+
+.work-row:focus-within::before {
+  opacity: 1;
+}
+
+.work-row:focus-within .zoom {
+  transform: scale(1.05);
+}
+
+.proof-row:focus-within .nudge,
+.work-row:focus-within .nudge {
+  transform: translateX(8px);
+}
+
+.certificate:focus-within .lift {
+  transform: translateY(-6px);
+}
+
+@media (hover: hover) {
+  .pill:hover {
+    color: var(--color-wall);
+  }
+
+  .pill:hover::before {
+    transform: none;
+  }
+
+  .link:hover::after {
+    animation: underline 500ms var(--ease-out);
+  }
+
+  :is(.link, .pill):hover svg {
+    transform: translate(2px, -2px);
+  }
+
+  .work-row:hover::before {
+    opacity: 1;
+  }
+
+  .work-row:hover .zoom {
+    transform: scale(1.05);
+  }
+
+  .proof-row:hover .nudge,
+  .work-row:hover .nudge {
+    transform: translateX(8px);
+  }
+
+  .certificate:hover .lift {
+    transform: translateY(-6px);
+  }
+}
+
+/* One character of a link that is decoding. It keeps the width of the letter it belongs to. */
+.scramble-cell {
+  display: inline-flex;
+  justify-content: center;
+}
+
+/* Text that decodes as it is scrolled to. Until then it waits in its place, dimmed. */
+.decode {
+  display: block;
+}
+
+.decode[data-decode='waiting'],
+.scramble-cell[data-state='waiting'] {
+  opacity: 0.16;
+}
+
+/* Most glyphs are wider than the letters, so they are drawn narrower to stay in their cells. */
+.scramble-cell[data-state='resolving'] {
+  color: var(--color-berry-lit);
+  scale: 0.78 1;
+}
+
+.pill .scramble-cell[data-state='resolving'] {
+  color: var(--color-berry);
+}
+
 /* ---------- Hero ---------- */
 
 .hero {
+  position: relative;
+  display: flex;
   min-height: max(720px, 100svh);
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--color-chalk);
+  background: var(--color-wall);
+  transform-origin: 50% 30%;
 }
 
-/* Real, selectable text. The shader draws the visible letters in exactly the same place. */
+/* The hero stays put while the next section covers it, which takes one more screen of scrolling.
+   If it is taller than the screen it pins once its lower end shows. Hero.tsx measures --hero-tall. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-track {
+    margin-bottom: -100lvh;
+  }
+
+  /* A real box, because padding would not count as room for a sticky child. */
+  .hero-track::after {
+    display: block;
+    height: 100lvh;
+    content: '';
+  }
+
+  .hero {
+    position: sticky;
+    top: min(0px, calc(100lvh - var(--hero-tall, 100lvh)));
+  }
+}
+
+/* Real text. The shader draws the visible letters in exactly the same place. */
 .sign-heading {
-  max-width: 9ch;
   font-family: var(--font-sign);
-  font-size: clamp(64px, 11vw, 176px);
-  font-weight: 700;
-  line-height: 0.92;
-  letter-spacing: -0.01em;
+  /* As large as the width allows, and as the height leaves between the first light bar and the copy. */
+  font-size: clamp(120px, min(16.6vw, max((100svh - 432px) / 1.76, 176px)), 330px);
+  line-height: 0.88;
   color: transparent;
 }
 
+/* Every phrase lies on the same spot, so the block is always as large as the largest one. */
+.sign-stage {
+  display: grid;
+}
+
+.sign-phrase {
+  visibility: hidden;
+  grid-area: 1 / 1;
+}
+
+.sign-phrase[data-shown] {
+  visibility: visible;
+}
+
+.sign-line {
+  display: block;
+  width: fit-content;
+  min-height: 1em;
+  white-space: pre;
+}
+
 .hero-copy {
-  max-width: 34em;
+  max-width: 21em;
+}
+
+/* Clear of the tails of p and y, which grow with the headline. */
+@media (min-width: 860px) {
+  .hero-copy {
+    padding-top: 1vw;
+  }
 }
 
 @media (min-width: 860px) and (max-width: 1279px) {
+  /* A narrower headline and copy, so the figure between them and the panel does not shrink. */
+  .sign-heading {
+    font-size: clamp(116px, min(14.6vw, max((100svh - 466px) / 1.76, 152px)), 190px);
+  }
+
   .hero-copy {
-    max-width: 38vw;
+    max-width: 32vw;
+  }
+
+  /* Here the copy runs over the jacket, whose lit edge would cut through the words. */
+  .hero-copy p {
+    position: relative;
+    isolation: isolate;
+    color: var(--color-chalk);
+  }
+
+  .hero-copy p::before {
+    position: absolute;
+    z-index: -1;
+    inset: -4px -14px;
+    content: '';
+    background: rgb(5 8 14 / 0.62);
+    filter: blur(14px);
   }
 }
 
 /* Below this width the figure stands between the headline and the copy. */
 @media (max-width: 859px) {
   .sign-heading {
-    margin-top: 72px;
+    margin-top: 64px;
+    font-size: clamp(72px, 22.5vw, 170px);
   }
 
   .hero-copy {
-    margin-top: clamp(300px, 92vw, 460px);
+    margin-top: clamp(290px, 88vw, 460px);
   }
 }
 
@@ -159,8 +511,8 @@ body {
   height: 72%;
 }
 
-.hero:has(.still-wall) .sign-heading {
-  padding-bottom: 0.08em;
+.hero:has(.still-wall) .sign-phrase {
+  padding-bottom: 0.12em;
   color: transparent;
   background: linear-gradient(var(--color-chalk), #6f97ab);
   background-clip: text;
@@ -208,6 +560,11 @@ body {
   box-shadow: 0 -24px 60px rgb(0 0 0 / 0.55);
 }
 
+/* The first card lies on the blue sheet, where a black shadow would look like dirt. */
+.stack-item:first-child .stack-card {
+  box-shadow: none;
+}
+
 .project-card {
   --gutter: clamp(18px, 3.4vw, 54px);
 }
@@ -217,7 +574,8 @@ body {
 }
 
 /* Bare plaster, barely lit. The bars light the same texture from both sides. */
-.project-card::before {
+.project-card::before,
+.plaster::before {
   position: absolute;
   z-index: -2;
   inset: 0;
@@ -299,6 +657,99 @@ body {
 /* The texture is lit from the left, so light from the right bar needs it turned round. */
 .light-bar[data-side='right'] .light-pool {
   scale: -1 1;
+}
+
+/* ---------- About ---------- */
+
+/* One screen for the scene, and one and a half more to draw the line. */
+.curve-track {
+  height: 250lvh;
+}
+
+.curve-scene {
+  position: relative;
+  isolation: isolate;
+  min-height: 560px;
+  overflow: clip;
+  padding: 72px 20px 64px;
+}
+
+.curve-track .curve-scene {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+}
+
+@media (min-width: 860px) {
+  .curve-scene {
+    padding: 88px 40px 96px;
+  }
+}
+
+/* The texture fades in and out, because the rest of the section is bare. */
+.curve-scene::before {
+  mask:
+    linear-gradient(transparent, #000 22%, #000 78%, transparent),
+    url('/work/plaster.webp') 0 0 / 420px;
+  mask-composite: intersect;
+}
+
+/* The light of the tip on the plaster. The texture stays still while the light moves over it. */
+.curve-wall {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  mask:
+    linear-gradient(transparent, #000 22%, #000 78%, transparent),
+    url('/work/plaster.webp') 0 0 / 420px;
+  mask-composite: intersect;
+}
+
+.curve-pool {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(120vw, 1300px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, rgb(87 194 255 / 0.5), rgb(87 194 255 / 0.18) 40%, transparent);
+}
+
+.curve-pool-red {
+  background: radial-gradient(closest-side, rgb(255 60 80 / 0.55), rgb(194 17 33 / 0.22) 40%, transparent);
+}
+
+.curve-tip {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow:
+    0 0 16px 5px var(--color-ice),
+    0 0 60px 16px rgb(179 230 251 / 0.4);
+}
+
+.curve-mark {
+  position: absolute;
+  font-family: var(--font-label);
+  font-size: clamp(24px, 3.2vw, 46px);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.lit-rule {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #fff, var(--color-ice) 18%, rgb(179 230 251 / 0.18) 70%);
+  box-shadow: 0 0 14px rgb(179 230 251 / 0.35);
+  transform-origin: left;
 }
 
 @media (prefers-reduced-motion: reduce) {

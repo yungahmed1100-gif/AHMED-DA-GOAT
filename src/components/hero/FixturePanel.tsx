@@ -4,15 +4,21 @@ import { FIXTURES } from './wall/fixtures';
 interface FixturePanelProps {
   ref: Ref<HTMLFormElement>;
   onSwitch: (index: number, isOn: boolean) => void;
+  /** False with reduced motion: the headline then never changes, so it needs no switch. */
+  hasMovingHeadline: boolean;
+  onDecode: (isOn: boolean) => void;
   onDim: (level: number) => void;
   onReset: () => void;
 }
 
 const MIN_DIM = 5;
 const MAX_DIM = 100;
+const HEADLINE_COLOR = 'var(--color-mist)';
+const ROW = 'flex min-h-11 cursor-pointer items-center gap-3 text-note';
 
-export function FixturePanel({ ref, onSwitch, onDim, onReset }: FixturePanelProps) {
+export function FixturePanel({ ref, onSwitch, hasMovingHeadline, onDecode, onDim, onReset }: FixturePanelProps) {
   const [isOn, setIsOn] = useState<readonly boolean[]>(FIXTURES.map(({ isOnByDefault }) => isOnByDefault));
+  const [isDecoding, setIsDecoding] = useState(true);
   const [dimmer, setDimmer] = useState(MAX_DIM);
   const [message, setMessage] = useState('');
 
@@ -20,6 +26,12 @@ export function FixturePanel({ ref, onSwitch, onDim, onReset }: FixturePanelProp
     setIsOn((current) => current.map((value, position) => (position === index ? next : value)));
     setMessage(`${FIXTURES[index].label} ${next ? 'on' : 'off'}.`);
     onSwitch(index, next);
+  };
+
+  const toggleHeadline = (next: boolean) => {
+    setIsDecoding(next);
+    setMessage(`Headline ${next ? 'changing' : 'held'}.`);
+    onDecode(next);
   };
 
   const dim = (value: number) => {
@@ -41,9 +53,9 @@ export function FixturePanel({ ref, onSwitch, onDim, onReset }: FixturePanelProp
       className="pointer-events-auto w-full rounded-2xl bg-wall/75 p-5 text-chalk ring-1 ring-chalk/15 backdrop-blur-xl min-[860px]:w-[268px]"
     >
       <fieldset>
-        <legend className="mb-2 font-sign text-lg">Fixtures</legend>
+        <legend className="mb-2 font-label text-2xl leading-none">Fixtures</legend>
         {FIXTURES.map(({ id, label, colorName, css }, index) => (
-          <label key={id} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+          <label key={id} className={ROW}>
             <input
               type="checkbox"
               role="switch"
@@ -56,9 +68,16 @@ export function FixturePanel({ ref, onSwitch, onDim, onReset }: FixturePanelProp
             <span className="ml-auto text-mist">{colorName}</span>
           </label>
         ))}
+        {hasMovingHeadline && (
+          <label className={ROW}>
+            <input type="checkbox" role="switch" checked={isDecoding} onChange={(event) => toggleHeadline(event.target.checked)} className="light-switch" style={{ '--light': HEADLINE_COLOR } as React.CSSProperties} />
+            <span>Headline</span>
+            <span className="ml-auto text-mist">{isDecoding ? 'Changing' : 'Held'}</span>
+          </label>
+        )}
       </fieldset>
 
-      <div className="mt-2 flex items-center justify-between text-sm">
+      <div className="mt-2 flex items-center justify-between text-note">
         <label htmlFor="dimmer">Dimmer</label>
         <output htmlFor="dimmer" className="text-mist tabular-nums">{dimmer}%</output>
       </div>
@@ -73,8 +92,8 @@ export function FixturePanel({ ref, onSwitch, onDim, onReset }: FixturePanelProp
       />
 
       <div className="mt-1 flex items-end justify-between gap-4">
-        <p className="text-xs leading-relaxed text-mist">Drag a bar to move it, or its end to turn it.</p>
-        <button type="submit" className="-mr-2 min-h-11 shrink-0 px-2 text-sm underline underline-offset-4 hover:text-ice">
+        <p className="text-note text-mist">Drag a bar to move it, or its end to turn it.</p>
+        <button type="submit" className="link shrink-0">
           Reset
         </button>
       </div>
