@@ -1,0 +1,38 @@
+:root {
+  --sheet-radius: 28px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (min-width: 860px) {
+  :root {
+    --sheet-radius: 40px;
+  }
+}
+
+html {
+  background: var(--color-wall);
+  scroll-behavior: smooth;
+}
+
+body {
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  letter-spacing: 0.01em;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+::selection {
+  background: var(--color-berry);
+  color: var(--color-chalk);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

@@ -1,0 +1,90 @@
+/* One screen for the scene, and one and a half more to draw the line. */
+.curve-track {
+  height: 250lvh;
+}
+
+.curve-scene {
+  position: relative;
+  isolation: isolate;
+  min-height: 560px;
+  overflow: clip;
+  padding: 72px 20px 64px;
+}
+
+.curve-track .curve-scene {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+}
+
+@media (min-width: 860px) {
+  .curve-scene {
+    padding: 88px 40px 96px;
+  }
+}
+
+/* The texture fades in and out, because the rest of the section is bare. */
+.curve-scene::before {
+  mask:
+    linear-gradient(transparent, #000 22%, #000 78%, transparent),
+    url('/work/plaster.webp') 0 0 / 420px;
+  mask-composite: intersect;
+}
+
+/* The light of the tip on the plaster. The texture stays still while the light moves over it. */
+.curve-wall {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  mask:
+    linear-gradient(transparent, #000 22%, #000 78%, transparent),
+    url('/work/plaster.webp') 0 0 / 420px;
+  mask-composite: intersect;
+}
+
+.curve-pool {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(120vw, 1300px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, rgb(87 194 255 / 0.5), rgb(87 194 255 / 0.18) 40%, transparent);
+}
+
+.curve-pool-red {
+  background: radial-gradient(closest-side, rgb(255 60 80 / 0.55), rgb(194 17 33 / 0.22) 40%, transparent);
+}
+
+.curve-tip {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow:
+    0 0 16px 5px var(--color-ice),
+    0 0 60px 16px rgb(179 230 251 / 0.4);
+}
+
+.curve-mark {
+  position: absolute;
+  font-family: var(--font-label);
+  font-size: clamp(24px, 3.2vw, 46px);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.lit-rule {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #fff, var(--color-ice) 18%, rgb(179 230 251 / 0.18) 70%);
+  box-shadow: 0 0 14px rgb(179 230 251 / 0.35);
+  transform-origin: left;
+}

@@ -21,8 +21,8 @@ LIGHT_RANGE = 1        # a light never gives more than the sum of all six. Keep 
 SIDE_FADE = 90         # the shoulders run out of the picture, so its sides dissolve
 CAMERA_Y = -3.02       # where headturn.py puts the camera
 DEPTH = (2.3, 3.7)     # nearest and furthest distance stored. Keep in step with figure.ts
-LEATHER_DARK, LEATHER_TOP, LEATHER_SIDE = 0.05, 0.70, 0.17
-LEATHER_CONTRAST, LEATHER_RIM, LEATHER_LEVEL = 2.3, 0.10, 0.80
+JACKET_DARK, JACKET_TOP, JACKET_SIDE = 0.05, 0.70, 0.17
+JACKET_CONTRAST, JACKET_RIM, JACKET_LEVEL = 2.3, 0.10, 0.80
 GRID = (257, 221)        # points across and down. Keep in step with figure.ts
 
 
@@ -36,22 +36,22 @@ def shrink(channel, size):
     return np.asarray(Image.fromarray(channel.astype('f4')).resize(size, Image.BOX))
 
 
-def leather_mask(position, front):
+def jacket_mask(position, front):
     """The jacket: below the chin, beside the neck and almost black from the front. 0 to 1."""
     place = (position[..., :3] / np.maximum(position[..., 3:], 0.01) - 0.5) * 4
-    dark = (front < LEATHER_DARK) & (place[..., 2] < LEATHER_TOP) & (np.abs(place[..., 0]) > LEATHER_SIDE) & (position[..., 3] > 0.5)
+    dark = (front < JACKET_DARK) & (place[..., 2] < JACKET_TOP) & (np.abs(place[..., 0]) > JACKET_SIDE) & (position[..., 3] > 0.5)
     closed = ndimage.binary_closing(ndimage.binary_opening(dark, iterations=2), iterations=3)
     return ndimage.gaussian_filter(closed.astype('f4'), 1.5)
 
 
-def polish_leather(data):
+def polish_jacket(data):
     """Light from behind skims the jacket and turns it into grey suede. This holds that light back and sharpens the shine of the others."""
-    mask = leather_mask(data['position'], data['rest'][..., 1])
+    mask = jacket_mask(data['position'], data['rest'][..., 1])
     parts = {cell: data[cell[0]][..., cell[1]] for row in TILES for cell in row}
     polished = {}
     for cell, value in parts.items():
         around = ndimage.gaussian_filter(value, 24) + 1e-4
-        shiny = around * (value / around) ** LEATHER_CONTRAST * (LEATHER_RIM if cell == ('rest', 2) else LEATHER_LEVEL)
+        shiny = around * (value / around) ** JACKET_CONTRAST * (JACKET_RIM if cell == ('rest', 2) else JACKET_LEVEL)
         polished[cell] = value * (1 - mask) + shiny * mask
     change = sum(polished.values()) / np.maximum(sum(parts.values()), 1e-4)
     pack = lambda name: np.dstack([*(polished[(name, channel)] for channel in range(3)), data[name][..., 3]])
@@ -78,7 +78,7 @@ for index, (yaw, pitch) in enumerate((yaw, pitch) for yaw in YAWS for pitch in P
     if not source.exists():
         continue
     data = {name: np.maximum(np.nan_to_num(values.astype('f4')), 0) for name, values in np.load(source).items()}
-    data = polish_leather(data)
+    data = polish_jacket(data)
     alpha = np.clip(data['all'][..., 3], 0, 1)
     inside = alpha > 0.35
     lit = {name: extend(data[name][..., :3] / np.maximum(alpha, 0.05)[..., None], inside) for name in ('all', 'sides', 'rest')}

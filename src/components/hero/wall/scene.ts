@@ -1,0 +1,28 @@
+import type { Vec3 } from './fixtures';
+import type { Pose } from './pose';
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** One entry per fixture, flattened for uniform arrays. */
+export interface Lights {
+  a: readonly Vec3[];
+  b: readonly Vec3[];
+  aim: readonly Vec3[];
+  wash: readonly Vec3[];
+  tube: readonly Vec3[];
+  /** Overall level, 0 to about 1. */
+  glow: number;
+}
+
+export interface FigurePose {
+  rect: Rect;
+  /** Where the head is looking. */
+  look: Pose;
+  /** Where the figure starts to dissolve, as a share of its height. 1 keeps it whole. */
+  fade: number;
+}

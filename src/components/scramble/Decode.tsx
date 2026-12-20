@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useInView, useReducedMotion, useScroll } from 'motion/react';
 import { measureCharacters } from './measure';
-import { REROLL_MS, holdPlan, planScramble, proseTiming, readScramble, startUpTo, type Plan, type Shown } from './scramble';
+import { playScramble } from './player';
+import { holdPlan, planScramble, proseTiming, startUpTo, type Plan, type Shown } from './scramble';
+import { ScrambleCells } from './ScrambleCells';
 
 const ONCE = { once: true, margin: '0px 0px -14% 0px' } as const;
 
@@ -37,32 +39,17 @@ export function Decode({ text, by = 'view', delay = 0 }: DecodeProps) {
     const lengths = whole.cells.map(({ start, end }) => end - start);
     let plan: Plan = isScrolled ? holdPlan(whole) : whole;
     let reached = 0;
-    let frame = 0;
-    let tick = -1;
-    const began = performance.now() + delay;
-
-    const step = (now: number) => {
-      const time = now - began;
+    const planAt = (time: number) => {
       const wanted = isScrolled ? Math.ceil(scrollYProgress.get() * text.length) : 0;
       if (wanted > reached) {
         reached = wanted;
         plan = startUpTo(plan, reached, time, lengths);
       }
-      if (time >= plan.duration) {
-        setShown(null);
-        setIsDone(true);
-        return;
-      }
-      const nextTick = Math.floor(time / REROLL_MS);
-      // Between two scrolls nothing is resolving, and then there is nothing to draw.
-      const isBusy = tick < 0 || plan.cells.some(({ start, end }) => time >= start && time < end + REROLL_MS * 2);
-      if (nextTick !== tick && isBusy) setShown(readScramble(plan, time, Math.random));
-      tick = nextTick;
-      frame = requestAnimationFrame(step);
+      return plan;
     };
-    frame = requestAnimationFrame(step);
+    const stop = playScramble({ planAt, onShow: setShown, onEnd: () => setIsDone(true), delay });
     return () => {
-      cancelAnimationFrame(frame);
+      stop();
       setShown(null);
     };
   }, [text, delay, isDue, isDone, isScrolled, isMotionReduced, scrollYProgress]);
@@ -81,11 +68,7 @@ export function Decode({ text, by = 'view', delay = 0 }: DecodeProps) {
         {wordsOf(shown).map((word) => (
           <span key={word[0].column}>
             <span className="whitespace-nowrap">
-              {word.filter(({ to }) => to.trim()).map(({ column, char, state }) => (
-                <span key={column} data-state={state} style={{ width: widthsRef.current[column] }} className="scramble-cell">
-                  {char}
-                </span>
-              ))}
+              <ScrambleCells cells={word.filter(({ to }) => to.trim())} widths={widthsRef.current} />
             </span>{' '}
           </span>
         ))}

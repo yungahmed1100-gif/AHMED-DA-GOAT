@@ -1,0 +1,219 @@
+.hero {
+  position: relative;
+  display: flex;
+  min-height: max(720px, 100svh);
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--color-chalk);
+  background: var(--color-wall);
+  transform-origin: 50% 30%;
+}
+
+/* The hero stays put while the next section covers it, which takes one more screen of scrolling.
+   If it is taller than the screen it pins once its lower end shows. Hero.tsx measures --hero-tall. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-track {
+    margin-bottom: -100lvh;
+  }
+
+  /* A real box, because padding would not count as room for a sticky child. */
+  .hero-track::after {
+    display: block;
+    height: 100lvh;
+    content: '';
+  }
+
+  .hero {
+    position: sticky;
+    top: min(0px, calc(100lvh - var(--hero-tall, 100lvh)));
+  }
+}
+
+/* Real text. The shader draws the visible letters in exactly the same place. */
+.sign-heading {
+  font-family: var(--font-sign);
+  /* As large as the width allows, and as the height leaves between the first light bar and the copy. */
+  font-size: clamp(120px, min(16.6vw, max((100svh - 432px) / 1.76, 176px)), 330px);
+  line-height: 0.88;
+  color: transparent;
+}
+
+/* Every phrase lies on the same spot, so the block is always as large as the largest one. */
+.sign-stage {
+  display: grid;
+}
+
+.sign-phrase {
+  visibility: hidden;
+  grid-area: 1 / 1;
+}
+
+.sign-phrase[data-shown] {
+  visibility: visible;
+}
+
+.sign-line {
+  display: block;
+  width: fit-content;
+  min-height: 1em;
+  white-space: pre;
+}
+
+.hero-copy {
+  max-width: 21em;
+}
+
+/* Clear of the tails of p and y, which grow with the headline. */
+@media (min-width: 860px) {
+  .hero-copy {
+    padding-top: 1vw;
+  }
+}
+
+@media (min-width: 860px) and (max-width: 1279px) {
+  /* A narrower headline and copy, so the figure between them and the panel does not shrink. */
+  .sign-heading {
+    font-size: clamp(116px, min(14.6vw, max((100svh - 466px) / 1.76, 152px)), 190px);
+  }
+
+  .hero-copy {
+    max-width: 32vw;
+  }
+
+  /* Here the copy runs over the jacket, whose lit edge would cut through the words. */
+  .hero-copy p {
+    position: relative;
+    isolation: isolate;
+    color: var(--color-chalk);
+  }
+
+  .hero-copy p::before {
+    position: absolute;
+    z-index: -1;
+    inset: -4px -14px;
+    content: '';
+    background: rgb(5 8 14 / 0.62);
+    filter: blur(14px);
+  }
+}
+
+/* Below this width the figure stands between the headline and the copy. */
+@media (max-width: 859px) {
+  .sign-heading {
+    margin-top: 64px;
+    font-size: clamp(72px, 22.5vw, 170px);
+  }
+
+  .hero-copy {
+    margin-top: clamp(290px, 88vw, 460px);
+  }
+}
+
+.light-switch {
+  position: relative;
+  width: 40px;
+  height: 24px;
+  flex: none;
+  appearance: none;
+  cursor: pointer;
+  border-radius: 999px;
+  background: rgb(242 247 250 / 0.16);
+  transition: background-color 150ms;
+}
+
+.light-switch::before {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 16px;
+  height: 16px;
+  content: '';
+  border-radius: 999px;
+  background: var(--color-mist);
+  transition:
+    transform 150ms,
+    background-color 150ms,
+    box-shadow 150ms;
+}
+
+.light-switch:checked {
+  background: rgb(242 247 250 / 0.26);
+}
+
+.light-switch:checked::before {
+  background: var(--light);
+  box-shadow: 0 0 14px 2px var(--light);
+  transform: translateX(16px);
+}
+
+.dimmer {
+  width: 100%;
+  height: 44px;
+  appearance: none;
+  cursor: pointer;
+  background: linear-gradient(rgb(242 247 250 / 0.32), rgb(242 247 250 / 0.32)) center / 100% 2px no-repeat;
+}
+
+.dimmer::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  appearance: none;
+  border-radius: 999px;
+  background: var(--color-chalk);
+}
+
+.dimmer::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-chalk);
+}
+
+/* Shown only when WebGL is missing: one still bar, a wash, and the headline filled by CSS. */
+.still-wall {
+  background: radial-gradient(60% 55% at 28% 30%, rgb(87 194 255 / 0.28), transparent 70%);
+}
+
+.still-wall::before {
+  position: absolute;
+  top: 26%;
+  left: 4%;
+  width: 44%;
+  height: 4px;
+  content: '';
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 24px 4px var(--color-ice);
+  rotate: -2deg;
+}
+
+.still-figure {
+  position: absolute;
+  right: 22%;
+  bottom: 0;
+  width: auto;
+  height: 72%;
+}
+
+.hero:has(.still-wall) .sign-phrase {
+  padding-bottom: 0.12em;
+  color: transparent;
+  background: linear-gradient(var(--color-chalk), #6f97ab);
+  background-clip: text;
+}
+
+@media (max-width: 859px) {
+  .still-figure {
+    top: 290px;
+    right: 50%;
+    bottom: auto;
+    height: max(300px, 42svh);
+    translate: 50% 0;
+  }
+
+  .still-wall::before {
+    top: 90px;
+    width: 88%;
+  }
+}

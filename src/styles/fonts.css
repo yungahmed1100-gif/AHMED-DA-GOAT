@@ -1,0 +1,30 @@
+@font-face {
+  font-family: Sign;
+  src: url('/fonts/sign.woff2') format('woff2');
+  font-weight: 100 900; /* one weight, so the browser never thickens it */
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Label;
+  src: url('/fonts/label.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* Stand-ins with the same widths and heights, so nothing jumps when the fonts arrive. */
+@font-face {
+  font-family: 'Sign Fallback';
+  src: local('Arial');
+  size-adjust: 42.6%;
+  ascent-override: 226.9%;
+  descent-override: 54.5%;
+}
+
+@font-face {
+  font-family: 'Label Fallback';
+  src: local('Arial');
+  size-adjust: 55.5%;
+  ascent-override: 174.2%;
+  descent-override: 41.9%;
+}

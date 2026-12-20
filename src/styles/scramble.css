@@ -1,0 +1,25 @@
+/* One character of a link that is decoding. It keeps the width of the letter it belongs to. */
+.scramble-cell {
+  display: inline-flex;
+  justify-content: center;
+}
+
+/* Text that decodes as it is scrolled to. Until then it waits in its place, dimmed. */
+.decode {
+  display: block;
+}
+
+.decode[data-decode='waiting'],
+.scramble-cell[data-state='waiting'] {
+  opacity: 0.16;
+}
+
+/* Most glyphs are wider than the letters, so they are drawn narrower to stay in their cells. */
+.scramble-cell[data-state='resolving'] {
+  color: var(--color-berry-lit);
+  scale: 0.78 1;
+}
+
+.pill .scramble-cell[data-state='resolving'] {
+  color: var(--color-berry);
+}

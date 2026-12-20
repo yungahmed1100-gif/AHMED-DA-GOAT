@@ -1,6 +1,6 @@
 /**
  * The pile of project cards. Each card pins, holds still, and is then covered by the next one.
- * Lengths are in screen heights. `.stack-item` in index.css repeats HOLD, so change them together.
+ * Lengths are in screen heights. `.stack-item` in styles/work.css repeats HOLD, so change them together.
  */
 export const HOLD = 0.4;
 const COVER = 1;

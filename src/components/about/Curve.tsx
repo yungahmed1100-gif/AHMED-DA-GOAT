@@ -4,7 +4,7 @@ import { about } from '../../config/about.config';
 import { SPRING_SCROLL } from '../../motion.tokens';
 import { Decode } from '../scramble/Decode';
 import { STACK_QUERY } from '../work/stack';
-import { useMediaQuery } from '../work/useMediaQuery';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { compound, curvePath } from './compound';
 
 const PATH = curvePath();

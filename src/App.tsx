@@ -1,9 +1,11 @@
 import { MotionConfig } from 'motion/react';
 import { About } from './components/about/About';
+import { Contact } from './components/Contact';
 import { Hero } from './components/hero/Hero';
 import { SmoothScroll } from './components/SmoothScroll';
 import { Profile } from './components/profile/Profile';
-import { Contact, FeaturedWork, MoreWork } from './components/work/Work';
+import { FeaturedWork } from './components/work/FeaturedWork';
+import { MoreWork } from './components/work/MoreWork';
 
 export function App() {
   return (

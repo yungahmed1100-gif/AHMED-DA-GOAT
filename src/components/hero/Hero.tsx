@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type FocusEvent } from 'react';
-import { motion, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { siteConfig } from '../../config/site.config';
-import { SPRING_SCROLL, STAGGER, enter } from '../../motion.tokens';
+import { STAGGER, enter } from '../../motion.tokens';
 import { Monogram, Wordmark } from '../brand/Logo';
 import { ScrambleLink } from '../scramble/ScrambleLink';
-import { sinkLook } from '../work/stack';
 import { FixturePanel } from './FixturePanel';
+import { useHeroCover } from './useHeroCover';
 import { FIGURE_HEIGHT, FIGURE_WIDTH, figureColorSrc } from './wall/figure';
 import { createLightWall, type LightWall } from './wall/lightWall';
 
@@ -16,8 +16,6 @@ const RISEN = { opacity: 1, y: 0, filter: 'blur(0px)' };
 /**
  * Layers, back to front: lit wall (0), content (10). The content layer lets the pointer through
  * except on text and controls, so the bars behind it can be dragged.
- *
- * The section pins while the next one slides over it. `.hero-track` in index.css gives it the room.
  */
 export function Hero() {
   const isMotionReduced = useReducedMotion() ?? false;
@@ -32,27 +30,7 @@ export function Hero() {
   const wallRef = useRef<LightWall | null>(null);
   const { brand, nav, cta, hero } = siteConfig;
 
-  const { scrollY } = useScroll();
-  /** Where the hero stops moving: at its top, or once its lower end shows if it is taller than the screen. */
-  const pinnedFrom = () => Math.max((sectionRef.current?.offsetHeight ?? 0) - window.innerHeight, 0);
-  const cover = useTransform(scrollY, (top) => (isMotionReduced ? 0 : Math.min(Math.max((top - pinnedFrom()) / window.innerHeight, 0), 1)));
-  const smoothCover = useSpring(cover, SPRING_SCROLL);
-  const scale = useTransform(smoothCover, (value) => sinkLook(value).scale);
-  const shade = useTransform(smoothCover, (value) => sinkLook(value).shade);
-  useMotionValueEvent(cover, 'change', (value) => wallRef.current?.setCovered(value >= 1));
-
-  /** A link reached with the keyboard may already lie under the next section. */
-  const bringBack = (event: FocusEvent) => {
-    if (cover.get() > 0 && event.target.matches(':focus-visible')) window.scrollTo({ top: pinnedFrom() });
-  };
-
-  useEffect(() => {
-    const [track, section] = [trackRef.current, sectionRef.current];
-    if (!track || !section) return;
-    const observer = new ResizeObserver(() => track.style.setProperty('--hero-tall', `${section.offsetHeight}px`));
-    observer.observe(section);
-    return () => observer.disconnect();
-  }, []);
+  const { scale, shade, bringBack } = useHeroCover({ trackRef, sectionRef, isMotionReduced, onCovered: (isCovered) => wallRef.current?.setCovered(isCovered) });
 
   useEffect(() => {
     const [canvas, section, header, heading, copy, panel] = [canvasRef, sectionRef, headerRef, headingRef, copyRef, panelRef].map(
