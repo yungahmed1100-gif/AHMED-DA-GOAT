@@ -65,6 +65,5 @@ export const moreProjects: readonly Project[] = [
   { id: 'tarsheed', name: 'Tarsheed', kind: 'App prototype', description: 'Shows a household what its electricity costs and one change to try.', url: 'https://tarsheed-mvp.vercel.app' },
   { id: 'mekka-hijama', name: 'Mekka Hijama', kind: 'Clinic website', description: 'Arabic, English and Urdu for a clinic with 12 branches across Oman.', url: 'https://hijamamekka.com' },
   { id: 'royal-fish', name: 'Royal Fish', kind: 'Restaurant website', description: 'An underwater welcome for a seafood stall in Rotterdam’s Markthal.', url: 'https://royalfish-web.vercel.app' },
-  { id: 'noha-almorsi', name: 'Noha Almorsi', kind: 'Personal website', description: 'An Arabic teacher with more than 30 years of experience in the classroom.' },
   { id: 'eyadati-plus', name: 'Eyadati Plus', kind: 'Concept website', description: 'A dental clinic site with a demo of a smart reception assistant.' },
 ];

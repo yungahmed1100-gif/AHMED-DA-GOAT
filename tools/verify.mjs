@@ -44,6 +44,9 @@ const waitForLights = (page) =>
     const canvas = document.querySelector('.hero canvas');
     return canvas?.dataset.figure === 'ready' && canvas.dataset.lights === 'steady' && getComputedStyle(document.querySelector('.hero-copy')).opacity === '1';
   }, null, { timeout: 30000 });
+const HEAD_POSES = '15';
+const waitForPoses = (page) =>
+  page.waitForFunction((count) => document.querySelector('.hero canvas').dataset.views === count, HEAD_POSES, { timeout: 60000 });
 const wallDraws = (page) => page.evaluate(() => Number(document.querySelector('.hero canvas').dataset.wallDraws));
 const passFrames = (page, count) =>
   page.evaluate((frames) => new Promise((resolve) => {
@@ -111,6 +114,56 @@ async function checkLights() {
   await page.getByRole('button', { name: 'Reset' }).click();
   await passFrames(page, 2);
   check('Reset puts the bar back', (await findBar(page, 300, 90, heading.y)) === startY);
+  await context.close();
+}
+
+/** Where the bright rims of the glasses sit on screen, which tells how the head is held. */
+async function findGlasses(page, clip) {
+  const shot = (await page.screenshot({ clip })).toString('base64');
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const context = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d');
+    context.drawImage(image, 0, 0);
+    const { data: pixels } = context.getImageData(0, 0, image.width, image.height);
+    let [x, y, count] = [0, 0, 0];
+    for (let index = 0; index < pixels.length; index += 4) {
+      // the lenses are the only large area on the face that is nearly black
+      if (pixels[index] + pixels[index + 1] + pixels[index + 2] > 75) continue;
+      x += (index / 4) % image.width;
+      y += Math.floor(index / 4 / image.width);
+      count += 1;
+    }
+    return { x: x / count, y: y / count };
+  }, shot);
+}
+
+async function checkHead() {
+  const { page, context } = await open({ viewport: DESKTOP });
+  await waitForLights(page);
+  await waitForPoses(page);
+  const figure = await page.evaluate(() => document.querySelector('.hero canvas').dataset.face.split(' ').map(Number));
+  const [faceX, faceY] = figure;
+  const clip = { x: faceX - 75, y: faceY - 45, width: 150, height: 90 };
+  const look = async (x, y, name) => {
+    await page.mouse.move(x, y);
+    await passFrames(page, 100);
+    if (name) await page.screenshot({ path: `${OUT}/look-${name}.png` });
+    return findGlasses(page, clip);
+  };
+  const front = await look(faceX, faceY, 'front');
+  const left = await look(30, faceY, 'left');
+  const right = await look(1430, faceY, 'right');
+  const up = await look(faceX, 5, 'up');
+  const down = await look(faceX, 890, 'down');
+  check('The head turns to a cursor on the left and right', left.x < right.x - 6, `lenses at ${left.x.toFixed(0)} and ${right.x.toFixed(0)}`);
+  check('The head tilts to a cursor above and below', up.y < down.y - 4, `lenses at ${up.y.toFixed(0)} and ${down.y.toFixed(0)}`);
+  await look(30, 5);
+  await page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent('pointerleave')));
+  await passFrames(page, 110);
+  const rested = await findGlasses(page, clip);
+  check('The head faces front again when the cursor leaves', Math.hypot(rested.x - front.x, rested.y - front.y) < 2.5, `${Math.hypot(rested.x - front.x, rested.y - front.y).toFixed(1)} px off`);
   await context.close();
 }
 
@@ -187,12 +240,12 @@ async function checkContrast(options) {
   await uplight.click();
   await waitForLights(page);
   const blocks = await page.evaluate(() =>
-    [...document.querySelectorAll('.hero-copy p, .hero nav a')].filter((element) => element.offsetParent).map((element) => {
+    [...document.querySelectorAll('.hero-copy p, .hero nav a, .hero form p:not([role=status])')].filter((element) => element.offsetParent).map((element) => {
       const range = document.createRange();
       range.selectNodeContents(element);
       return { text: element.textContent.slice(0, 20), color: getComputedStyle(element).color, lines: [...range.getClientRects()].map(({ x, y, width, height }) => ({ x, y, width, height })) };
     }));
-  await page.addStyleTag({ content: '.hero-copy p, .hero nav a { color: transparent !important; transition: none !important }' });
+  await page.addStyleTag({ content: '.hero-copy p, .hero nav a, .hero form p { color: transparent !important; transition: none !important }' });
   const shot = (await page.screenshot()).toString('base64');
   const weak = await page.evaluate(async ({ blocks, shot, minimum, maxShare }) => {
     const image = new Image();
@@ -274,6 +327,7 @@ async function checkWork() {
 async function checkFramePacing() {
   const { page, context } = await open({ viewport: DESKTOP });
   await waitForLights(page);
+  await waitForPoses(page);
   await page.evaluate(() => {
     window.frameTimes = [];
     let previous = performance.now();
@@ -284,10 +338,10 @@ async function checkFramePacing() {
     };
     requestAnimationFrame(record);
   });
-  for (const x of [200, 1300, 500, 1000]) await page.mouse.move(x, 600, { steps: 30 });
+  for (const [x, y] of [[200, 200], [1300, 800], [500, 700], [1000, 100]]) await page.mouse.move(x, y, { steps: 30 });
   const times = await page.evaluate(() => [...window.frameTimes].sort((one, other) => one - other));
   const slow = times.filter((time) => time > SLOW_FRAME_MS).length;
-  check('The figure follows the mouse smoothly', slow / times.length <= MAX_SLOW_SHARE, `median ${times[Math.floor(times.length / 2)].toFixed(1)} ms, ${slow} slow of ${times.length}`);
+  check('The head follows the mouse smoothly', slow / times.length <= MAX_SLOW_SHARE, `median ${times[Math.floor(times.length / 2)].toFixed(1)} ms, ${slow} slow of ${times.length}`);
   await context.close();
 }
 
@@ -301,7 +355,7 @@ async function run(task, name = task.name) {
 
 try {
   const queue = [
-    checkLights, checkWork, checkKeyboard, checkReducedMotion, checkWithoutWebGL, checkPhone, checkWidths,
+    checkLights, checkHead, checkWork, checkKeyboard, checkReducedMotion, checkWithoutWebGL, checkPhone, checkWidths,
     ...[[1024, 768], [1280, 720], [1440, 900], [1920, 1080]].map(([width, height]) => () => checkContrast({ viewport: { width, height } })),
     () => checkContrast({ ...PHONE, deviceScaleFactor: 1 }),
   ];

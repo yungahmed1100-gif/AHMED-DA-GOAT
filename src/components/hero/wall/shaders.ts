@@ -1,3 +1,5 @@
+import { CAMERA, PIVOT } from './shape';
+
 /**
  * GLSL for the lit wall. Everything works in CSS pixels, y down, with the plaster at z = 0 and
  * z growing towards the viewer.
@@ -7,6 +9,8 @@
  */
 export const FIXTURE_COUNT = 3;
 export const LETTER_Z = 12;
+/** light-NN.webp stores each light as a share of all six; this undoes the exposure of color-NN.webp. One over EXPOSURE in tools/figure/pack.py. */
+const LIGHT_GAIN = 4.5;
 
 const PRECISION = 'precision highp float;\n';
 
@@ -177,81 +181,97 @@ void main() {
 }
 `;
 
+/**
+ * Takes a view that was rendered in one head pose and bends it into another: every point knows where it
+ * sits when the head faces front, so it can be turned to any pose and seen through the same camera.
+ */
 export const FIGURE_VERTEX = `
-attribute vec3 position;   // pixels in the source picture, z scaled by 8
-uniform vec2 sourceSize;
-uniform vec4 target;       // the rectangle being rendered, in CSS pixels
-uniform vec4 rect;         // where the figure stands, in CSS pixels
-uniform vec2 turn;         // yaw, pitch
-varying vec2 uv;
-varying vec3 place;
+attribute vec4 point;      // place at rest, share of the turn
+attribute vec2 picture;    // where it shows in the rendered view
+uniform vec2 turn;         // yaw and pitch in radians
+varying vec2 source;
+varying vec2 shown;
+const vec3 PIVOT = vec3(${PIVOT.map((value) => value.toFixed(3)).join(', ')});
 void main() {
-  uv = position.xy / sourceSize;
-  float scale = rect.w / sourceSize.y;
-  vec3 local = vec3(position.x - sourceSize.x * 0.37, position.y - sourceSize.y * 0.3, position.z / 8.0);
-  float cy = cos(turn.x), sy = sin(turn.x), cp = cos(turn.y), sp = sin(turn.y);
-  local = vec3(local.x * cy + local.z * sy, local.y, local.z * cy - local.x * sy);
-  local = vec3(local.x, local.y * cp + local.z * sp, local.z * cp - local.y * sp);
-  local.xy *= 1.0 + local.z / 3200.0;
-  vec2 at = rect.xy + (local.xy + sourceSize * vec2(0.37, 0.3)) * scale;
-  place = vec3(at, local.z * scale);
-  vec2 unit = (at - target.xy) / target.zw;
-  gl_Position = vec4(unit.x * 2.0 - 1.0, 1.0 - unit.y * 2.0, -local.z / 1400.0, 1.0);
+  vec2 angle = turn * point.w;
+  vec3 p = point.xyz - PIVOT;
+  float cy = cos(angle.x), sy = sin(angle.x), cp = cos(angle.y), sp = sin(angle.y);
+  p = vec3(p.x, p.y * cp - p.z * sp, p.y * sp + p.z * cp);
+  p = vec3(p.x * cy - p.y * sy, p.x * sy + p.y * cy, p.z) + PIVOT;
+  float scale = ${CAMERA.distance.toFixed(3)} / (p.y - (${CAMERA.y.toFixed(3)}));
+  shown = vec2(0.5 + p.x * scale / ${(CAMERA.tall * CAMERA.aspect).toFixed(5)},
+    0.5 - ((p.z - ${CAMERA.z.toFixed(3)}) * scale - (${(CAMERA.middle - CAMERA.z).toFixed(4)})) / ${CAMERA.tall.toFixed(3)});
+  source = picture;
+  gl_Position = vec4(shown.x * 2.0 - 1.0, 1.0 - shown.y * 2.0, 0.0, 1.0);
 }
 `;
 
+/**
+ * The figure is a photograph-like render, so it cannot be lit from its shape. Instead every view was
+ * rendered under light from the left, right, top, bottom, front and behind. Any light in the room is a
+ * mix of those six. Views are added up by weight, so the output is already multiplied by its share.
+ */
 export const FIGURE_FRAGMENT = `${PRECISION}
 const int COUNT = ${FIXTURE_COUNT};
-uniform sampler2D albedo;
-uniform sampler2D relief;  // normal.xy, gloss
-uniform vec2 turn;
+const float LIGHT_GAIN = ${LIGHT_GAIN.toFixed(1)};
+const float WRAP = 0.3;        // share of a side light that reaches round to the front
+const float PURITY = 0.82;     // a little less colour on skin than on the wall, so the face stays readable
+const float SIDE_SPILL = 2.4;  // light the wall throws back from the side a bar hangs on
+uniform sampler2D color;
+uniform sampler2D light;       // 3 x 2 tiles: left, right, top / bottom, front, behind
+uniform float weight;          // share of this view in the mix
+uniform vec4 rect;             // where the figure stands, in CSS pixels
 uniform float fade;
-uniform float reach;       // how far in front of the figure the bars hang
-uniform float glow;        // overall light level, for the fill
+uniform float reach;           // how far in front of the figure the bars hang
+uniform float glow;            // overall light level, for the light the wall throws back
 uniform vec3 barA[COUNT];
 uniform vec3 barB[COUNT];
 uniform vec3 aim[COUNT];
 uniform vec3 wash[COUNT];
-varying vec2 uv;
-varying vec3 place;
+uniform vec3 tube[COUNT];
+varying vec2 source;
+varying vec2 shown;
 ${TONE}
-/** x is diffuse light, y is the reflection of the bar itself. */
-vec2 shine(vec3 P, vec3 n, float gloss, vec3 A, vec3 B, vec3 F) {
-  vec2 sum = vec2(0.0);
-  A.z = reach; B.z = reach;
-  for (int i = 0; i < 10; i++) {
-    vec3 d = P - mix(A, B, (float(i) + 0.5) / 10.0);
-    float r2 = dot(d, d) + 900.0;
-    vec3 dir = d / sqrt(r2);
-    float aimed = pow(clamp(dot(dir, F) * 0.65 + 0.35, 0.0, 1.0), 1.5) / r2;
-    float facing = max(dot(n, -dir) * 0.92 + 0.08, 0.0);
-    float mirror = pow(max(dot(n, normalize(vec3(0.0, 0.0, 1.0) - dir)), 0.0), mix(14.0, 240.0, gloss));
-    sum += vec2(facing, mirror * mix(0.5, 9.0, gloss)) * aimed;
-  }
-  return sum * length(B - A) / 10.0;
+float tile(vec2 cell) {
+  float v = texture2D(light, (cell + clamp(source, vec2(0.002), vec2(0.998))) / vec2(3.0, 2.0)).r;
+  return v * v * LIGHT_GAIN;
 }
 void main() {
-  vec4 skin = texture2D(albedo, uv);
-  float alpha = skin.a * (1.0 - smoothstep(fade, 1.0, uv.y));
-  if (alpha < 0.02) discard;
-  vec3 map = texture2D(relief, uv).rgb;
-  vec3 n = vec3((map.xy * 2.0 - 1.0) * 0.84, 0.0);
-  n.z = sqrt(max(1.0 - dot(n.xy, n.xy), 0.02));
-  float cy = cos(turn.x), sy = sin(turn.x), cp = cos(turn.y), sp = sin(turn.y);
-  n = vec3(n.x * cy + n.z * sy, n.y, n.z * cy - n.x * sy);
-  n = normalize(vec3(n.x, n.y * cp + n.z * sp, n.z * cp - n.y * sp));
+  vec4 skin = texture2D(color, source);
+  float alpha = skin.a * (1.0 - smoothstep(fade, 1.0, shown.y));
+  if (alpha < 0.004) discard;
 
-  vec3 diffuse = vec3(0.0), mirror = vec3(0.0);
+  vec3 P = vec3(rect.xy + shown * rect.zw, 0.0);
+  vec3 left = vec3(0.0), right = vec3(0.0), top = vec3(0.0), bottom = vec3(0.0), front = vec3(0.0), room = vec3(0.0);
   for (int i = 0; i < COUNT; i++) {
     if (wash[i].r + wash[i].g + wash[i].b < 0.0005) continue;
-    vec2 light = shine(place, n, map.b, barA[i], barB[i], aim[i]);
-    diffuse += wash[i] * light.x;
-    mirror += wash[i] * light.y;
+    vec3 A = vec3(barA[i].xy, reach), B = vec3(barB[i].xy, reach);
+    for (int k = 0; k < 10; k++) {
+      vec3 d = P - mix(A, B, (float(k) + 0.5) / 10.0);
+      float r2 = dot(d, d) + 900.0;
+      vec3 dir = d / sqrt(r2);
+      float aimed = pow(clamp(dot(dir, aim[i]) * 0.65 + 0.35, 0.0, 1.0), 1.5) / r2;
+      vec3 ray = mix(vec3(dot(wash[i], vec3(0.333))), wash[i], PURITY) * aimed * length(B - A) / 10.0;
+      vec3 part = dir * dir;      // the squares add up to one, so no light is lost or invented
+      vec3 side = ray * part.x;
+      front += side * WRAP;
+      side *= 1.0 - WRAP;
+      if (dir.x > 0.0) left += side; else right += side;
+      if (dir.y > 0.0) top += ray * part.y; else bottom += ray * part.y;
+      front += ray * part.z;
+    }
+    room += tube[i];
+    vec3 spill = tube[i] * glow * SIDE_SPILL;
+    if (barA[i].x + barB[i].x < 2.0 * P.x) left += spill; else right += spill;
   }
-  vec3 fill = vec3(0.5, 0.75, 0.95) * glow * (0.55 - 0.45 * n.y);
-  vec3 base = pow(skin.rgb, vec3(2.2));
-  vec3 color = base * (diffuse * 1.65 + fill) + mirror * map.b * 0.9;
-  gl_FragColor = vec4(toScreen(color) * alpha, alpha);
+  vec3 behind = room * 0.75;
+  vec3 fill = room * glow * 1.9;
+  front += fill;
+  top += fill * 0.6;
+
+  vec3 lit = left * tile(vec2(0.0, 0.0)) + right * tile(vec2(1.0, 0.0)) + top * tile(vec2(2.0, 0.0))
+    + bottom * tile(vec2(0.0, 1.0)) + front * tile(vec2(1.0, 1.0)) + behind * tile(vec2(2.0, 1.0));
+  gl_FragColor = vec4(toScreen(pow(skin.rgb, vec3(2.2)) * lit * 1.6) * alpha, alpha) * weight;
 }
 `;
 

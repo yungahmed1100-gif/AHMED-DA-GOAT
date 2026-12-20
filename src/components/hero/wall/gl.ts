@@ -7,7 +7,6 @@ export interface Program {
 export interface Target {
   texture: WebGLTexture;
   framebuffer: WebGLFramebuffer;
-  depth: WebGLRenderbuffer | null;
   width: number;
   height: number;
 }
@@ -53,26 +52,18 @@ export function createTexture(gl: WebGLRenderingContext): WebGLTexture {
   return texture;
 }
 
-export function createTarget(gl: WebGLRenderingContext, width: number, height: number, hasDepth = false): Target {
+export function createTarget(gl: WebGLRenderingContext, width: number, height: number): Target {
   const texture = createTexture(gl);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
   const framebuffer = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-  let depth: WebGLRenderbuffer | null = null;
-  if (hasDepth) {
-    depth = gl.createRenderbuffer();
-    gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, width, height);
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
-  }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  return { texture, framebuffer, depth, width, height };
+  return { texture, framebuffer, width, height };
 }
 
 export function deleteTarget(gl: WebGLRenderingContext, target: Target | null): void {
   if (!target) return;
   gl.deleteTexture(target.texture);
   gl.deleteFramebuffer(target.framebuffer);
-  if (target.depth) gl.deleteRenderbuffer(target.depth);
 }

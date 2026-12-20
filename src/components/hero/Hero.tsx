@@ -3,6 +3,7 @@ import { MotionConfig, motion, useReducedMotion } from 'motion/react';
 import { siteConfig } from '../../config/site.config';
 import { STAGGER, enter } from '../../motion.tokens';
 import { FixturePanel } from './FixturePanel';
+import { FIGURE_HEIGHT, FIGURE_WIDTH, figureColorSrc } from './wall/figure';
 import { createLightWall, type LightWall } from './wall/lightWall';
 
 const FIGURE_BASE = '/figure/';
@@ -47,7 +48,7 @@ export function Hero() {
       <section ref={sectionRef} aria-labelledby="hero-title" className="hero relative isolate flex flex-col overflow-hidden bg-wall text-chalk">
         {isUnsupported ? (
           <div aria-hidden="true" className="still-wall absolute inset-0 -z-10">
-            <img src={`${FIGURE_BASE}figure.webp`} alt="" width={752} height={876} className="still-figure" />
+            <img src={figureColorSrc(FIGURE_BASE)} alt="" width={FIGURE_WIDTH} height={FIGURE_HEIGHT} className="still-figure" />
           </div>
         ) : (
           <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 h-full w-full touch-pan-y" />

@@ -26,7 +26,7 @@ npm run verify -- --url http://localhost:5173           # same checks against th
 - **One coordinate system.** Everything in `wall/` is in CSS pixels relative to the section, y down, with the plaster at z = 0. `renderer.ts` converts to device pixels.
 - **The heavy pass is cached.** `drawWall` and `drawFigure` run only when something changed. Every frame just copies both and draws the dust. Call `invalidate()` after any change that affects light.
 - **The headline is real text.** The `h1` is transparent and selectable. `glyphMask.ts` measures each character with a Range and the shader draws it in the same place, so font changes belong in CSS only.
-- **`canvas.dataset`** (`lights`, `figure`, `wallDraws`) tells `tools/verify.mjs` when the scene has settled. Keep it in step with the controller.
+- **`canvas.dataset`** (`lights`, `figure`, `views`, `face`, `wallDraws`) tells `tools/verify.mjs` when the scene has settled. Keep it in step with the controller.
 
 ## Constraints
 
@@ -37,7 +37,15 @@ npm run verify -- --url http://localhost:5173           # same checks against th
 
 ## Figure
 
-`public/figure/` holds the mesh (`figure.bin`, format described in `wall/figure.ts`), its colour and its relief map. They are built from one front photo by the scripts in `tools/figure/`, in this order: `cut.swift`, `prep.py`, `crops.py`, `depth.swift`, `merge.py`, `mesh.py`, then `back.py` and `blender_figure.py` for the closed `.blend` and `.glb`. Only the front is real data, so keep the turn small (`MAX_YAW`).
+The figure is pre-rendered, because a quarter of a million hairs cannot run live. `public/figure/` holds 15 head poses: 5 across by 3 up and down, numbered in the order of `VIEWS` in `wall/pose.ts`. Each has three files:
+
+- `color-NN.webp`: the figure under even light, with its outline.
+- `light-NN.webp`: six grey tiles, one per light direction. `FIGURE_FRAGMENT` mixes them to match the bars, so the lights still work when dragged.
+- `depth-NN.bin`: a grid of distances. `FIGURE_VERTEX` uses it to bend a rendered pose into any pose near it, so the head moves smoothly between the 15.
+
+`wall/pose.ts` decides where the head looks and which poses to mix. `wall/shape.ts` is the geometry: the neck, the pivot and the camera. It repeats `tools/figure/headpose.py` and the camera in `headturn.py`, so change them together. The front loads first; the rest load only with a mouse and without reduced motion.
+
+To rebuild, run `tools/figure/headturn.py` in Blender on the jacket `.blend` in `assets-source/me/model-v6/` (about an hour), then `tools/figure/pack.py`. The usage line is at the top of each.
 
 ## Assets
 

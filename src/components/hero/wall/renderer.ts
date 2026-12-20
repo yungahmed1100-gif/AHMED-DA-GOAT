@@ -1,8 +1,10 @@
-import { deleteFigure, type FigureMesh } from './figure';
+import { deleteFigure, type Figure } from './figure';
 import { FIXTURE_COUNT, BLUR_FRAGMENT, COPY_FRAGMENT, DUST_FRAGMENT, DUST_VERTEX, FIGURE_FRAGMENT, FIGURE_VERTEX, QUAD_VERTEX, WALL_FRAGMENT } from './shaders';
 import { createProgram, createTarget, createTexture, deleteTarget, type Program, type Target } from './gl';
 import type { Box, GlyphMask } from './glyphMask';
 import type { Vec3 } from './fixtures';
+import { FRONT, sharesFor, type Pose } from './pose';
+import { VALUES_PER_POINT } from './shape';
 
 export interface Rect {
   x: number;
@@ -24,8 +26,8 @@ export interface Lights {
 
 export interface FigurePose {
   rect: Rect;
-  yaw: number;
-  pitch: number;
+  /** Where the head is looking. */
+  look: Pose;
   /** Where the figure starts to dissolve, as a share of its height. 1 keeps it whole. */
   fade: number;
 }
@@ -34,7 +36,6 @@ const DUST_COUNT = 320;
 const PIXEL_BUDGET = 2_400_000;
 const FIGURE_PIXEL_BUDGET = 2_600_000;
 const FIGURE_SUPERSAMPLE = 1.5;
-const FIGURE_MARGIN = 0.16;
 const MAX_PIXEL_RATIO = 2;
 const BLUR_STEP_PX = 0.3;
 const SHADOW_REACH = 0.28;
@@ -67,7 +68,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   let softMask: Target | null = null;
   let figureTarget: Target | null = null;
   let figureArea: Rect | null = null;
-  let figure: FigureMesh | null = null;
+  let figure: Figure | null = null;
   let glyphBox = NO_LETTERS;
 
   function bindTexture(program: Program, name: string, unit: number, texture: WebGLTexture | null) {
@@ -152,57 +153,58 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     gl.uniform1f(program.uniform('figureFade'), Math.min(pose?.fade ?? 1, 0.995));
     bindTexture(program, 'sharpMask', 0, sharpMask);
     bindTexture(program, 'softMask', 1, softMask?.texture ?? sharpMask);
-    bindTexture(program, 'figureMask', 2, figure?.albedo ?? sharpMask);
+    bindTexture(program, 'figureMask', 2, figure?.views[FRONT]?.color ?? sharpMask);
     setLights(program, lights);
     drawQuad(program);
   }
 
-  function prepareFigureTarget({ rect }: FigurePose): Rect {
-    const area = {
-      x: rect.x - rect.width * FIGURE_MARGIN,
-      y: rect.y - rect.height * 0.06,
-      width: rect.width * (1 + FIGURE_MARGIN * 2),
-      height: rect.height * 1.06,
-    };
-    const scale = Math.min(size.ratio * FIGURE_SUPERSAMPLE, Math.sqrt(FIGURE_PIXEL_BUDGET / (area.width * area.height)));
-    const [width, height] = [Math.round(area.width * scale), Math.round(area.height * scale)];
-    if (figureTarget?.width !== width || figureTarget.height !== height) {
-      deleteTarget(gl, figureTarget);
-      figureTarget = createTarget(gl, width, height, true);
-    }
-    return area;
+  function prepareFigureTarget({ rect }: FigurePose) {
+    const scale = Math.min(size.ratio * FIGURE_SUPERSAMPLE, Math.sqrt(FIGURE_PIXEL_BUDGET / (rect.width * rect.height)));
+    const [width, height] = [Math.round(rect.width * scale), Math.round(rect.height * scale)];
+    if (figureTarget?.width === width && figureTarget.height === height) return;
+    deleteTarget(gl, figureTarget);
+    figureTarget = createTarget(gl, width, height);
   }
 
   function drawFigure(lights: Lights, pose: FigurePose) {
     if (!figure) return;
-    figureArea = prepareFigureTarget(pose);
+    const { views, triangles, triangleCount } = figure;
+    prepareFigureTarget(pose);
     if (!figureTarget) return;
+    figureArea = pose.rect;
     const { figure: program } = programs;
     aim(figureTarget, figureTarget.width, figureTarget.height);
-    gl.clearColor(0, 0, 0, 0);
-    gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.enable(gl.CULL_FACE);      // where a view is bent over itself, its folded part faces away
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(program.handle);
-    gl.uniform2f(program.uniform('sourceSize'), ...figure.size);
-    gl.uniform4f(program.uniform('target'), figureArea.x, figureArea.y, figureArea.width, figureArea.height);
     gl.uniform4f(program.uniform('rect'), pose.rect.x, pose.rect.y, pose.rect.width, pose.rect.height);
-    gl.uniform2f(program.uniform('turn'), pose.yaw, pose.pitch);
+    gl.uniform2f(program.uniform('turn'), (pose.look.yaw * Math.PI) / 180, (pose.look.pitch * Math.PI) / 180);
     gl.uniform1f(program.uniform('fade'), Math.min(pose.fade, 0.995));
     gl.uniform1f(program.uniform('reach'), FIGURE_BAR_REACH * (pose.rect.height / 700));
     gl.uniform1f(program.uniform('glow'), lights.glow * 0.05);
-    bindTexture(program, 'albedo', 0, figure.albedo);
-    bindTexture(program, 'relief', 1, figure.relief);
     setLights(program, lights);
-    const position = program.attribute('position');
-    gl.bindBuffer(gl.ARRAY_BUFFER, figure.positions);
-    gl.enableVertexAttribArray(position);
-    gl.vertexAttribPointer(position, 3, gl.SHORT, false, 8, 0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, figure.indices);
-    gl.drawElements(gl.TRIANGLES, figure.count, gl.UNSIGNED_SHORT, 0);
-    gl.disableVertexAttribArray(position);
-    gl.disable(gl.DEPTH_TEST);
+    const [point, picture] = [program.attribute('point'), program.attribute('picture')];
+    gl.enableVertexAttribArray(point);
+    gl.enableVertexAttribArray(picture);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, triangles);
+    for (const { view, weight } of sharesFor(pose.look, (index) => Boolean(views[index]))) {
+      const loaded = views[view];
+      if (!loaded) continue;
+      bindTexture(program, 'color', 0, loaded.color);
+      bindTexture(program, 'light', 1, loaded.light);
+      gl.uniform1f(program.uniform('weight'), weight);
+      gl.bindBuffer(gl.ARRAY_BUFFER, loaded.points);
+      const stride = VALUES_PER_POINT * Float32Array.BYTES_PER_ELEMENT;
+      gl.vertexAttribPointer(point, 4, gl.FLOAT, false, stride, 0);
+      gl.vertexAttribPointer(picture, 2, gl.FLOAT, false, stride, 4 * Float32Array.BYTES_PER_ELEMENT);
+      gl.drawElements(gl.TRIANGLES, triangleCount, gl.UNSIGNED_SHORT, 0);
+    }
+    gl.disableVertexAttribArray(point);
+    gl.disableVertexAttribArray(picture);
+    gl.disable(gl.CULL_FACE);
   }
 
   function drawDust(lights: Lights, time: number) {
@@ -255,8 +257,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     gl,
     resize,
     setLetters,
-    setFigure: (mesh: FigureMesh) => {
-      figure = mesh;
+    setFigure: (next: Figure) => {
+      figure = next;
     },
     drawWall,
     drawFigure,

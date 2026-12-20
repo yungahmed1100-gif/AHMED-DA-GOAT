@@ -38,7 +38,7 @@ export function FixturePanel({ ref, onSwitch, onDim, onReset }: FixturePanelProp
       ref={ref}
       aria-label="Lighting controls"
       onSubmit={reset}
-      className="pointer-events-auto w-full rounded-2xl bg-wall/55 p-5 text-chalk ring-1 ring-chalk/15 backdrop-blur-xl min-[860px]:w-[268px]"
+      className="pointer-events-auto w-full rounded-2xl bg-wall/75 p-5 text-chalk ring-1 ring-chalk/15 backdrop-blur-xl min-[860px]:w-[268px]"
     >
       <fieldset>
         <legend className="mb-2 font-sign text-lg">Fixtures</legend>
