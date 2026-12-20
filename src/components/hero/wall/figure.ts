@@ -16,6 +16,7 @@ export interface Figure {
   triangleCount: number;
 }
 
+/** Of front-small.webp. The large views have the same proportions. */
 export const FIGURE_WIDTH = 1280;
 export const FIGURE_HEIGHT = 1096;
 

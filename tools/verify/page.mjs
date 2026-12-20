@@ -1,5 +1,5 @@
 // Keyboard, reduced motion, phones and widths.
-import { DESKTOP, OUT, PHONE, check, open, passFrames, waitForHeadline, waitForLights, wallDraws } from './harness.mjs';
+import { DESKTOP, OUT, PHONE, check, heroRests, open, passFrames, waitForHeadline, waitForLights, wallDraws } from './harness.mjs';
 import { brightness } from './pictures.mjs';
 
 const MIN_TOUCH_PX = 44;
@@ -77,17 +77,6 @@ export async function checkDevices() {
   }
   check(`The page fits ${DEVICES.length} phones and tablets`, faults.length === 0, faults.join(' | '));
 }
-
-/** After the long way back to the top, the hero still has to rise into place. */
-const heroRests = (page) => page.evaluate(() => new Promise((resolve) => {
-  const hero = document.querySelector('.hero');
-  const watch = (last, calm) => requestAnimationFrame(() => {
-    const now = hero.style.transform;
-    if (now === last && calm > 20) resolve();
-    else watch(now, now === last ? calm + 1 : 0);
-  });
-  watch('', 0);
-}));
 
 /** The menu and the light controls on a phone, by finger, keyboard and the back gesture. */
 export async function checkPhone() {

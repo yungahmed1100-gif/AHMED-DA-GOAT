@@ -65,3 +65,14 @@ export const settled = (page, index) =>
     const bars = [...item.querySelectorAll('[data-lit]')];
     return Math.abs(top) < 2 && (copyShift === 'none' || Math.abs(new DOMMatrix(copyShift).f) < 0.5) && bars.length === 2 && bars.every((bar) => getComputedStyle(bar).opacity === '1' && getComputedStyle(bar.parentElement).opacity > 0.99);
   }, index, { timeout: 15000 });
+
+/** After the long way back to the top, the hero still has to rise into place. */
+export const heroRests = (page) => page.evaluate(() => new Promise((resolve) => {
+  const hero = document.querySelector('.hero');
+  const watch = (last, calm) => requestAnimationFrame(() => {
+    const now = hero.style.transform;
+    if (now === last && calm > 20) resolve();
+    else watch(now, now === last ? calm + 1 : 0);
+  });
+  watch('', 0);
+}));

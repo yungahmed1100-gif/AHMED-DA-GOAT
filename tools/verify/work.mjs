@@ -1,5 +1,5 @@
 // The project cards.
-import { DESKTOP, OUT, PHONE, check, open, passFrames, settled } from './harness.mjs';
+import { DESKTOP, OUT, PHONE, check, heroRests, open, passFrames, settled } from './harness.mjs';
 import { weakCopy } from './pictures.mjs';
 
 export async function checkWork() {
@@ -77,6 +77,7 @@ export async function checkStack() {
     return settled(page, 1).then(() => true, () => false);
   };
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await heroRests(page);
   await page.locator('.hero-copy').getByRole('link', { name: 'ABOUT ME' }).click();
   const opensAbout = await page.waitForFunction(() => Math.abs(document.querySelector('#about').getBoundingClientRect().top) < 2, null, { timeout: 8000 }).then(() => true, () => false);
   check('The ABOUT ME button in the hero opens that section', opensAbout);

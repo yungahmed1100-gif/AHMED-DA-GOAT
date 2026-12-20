@@ -19,12 +19,23 @@
   top: 0;
   height: 100lvh;
   transform-origin: 50% 30%;
-  box-shadow: 0 -24px 60px rgb(0 0 0 / 0.55);
+}
+
+/* The shadow a card throws on the one before it. A gradient that moves costs nothing, a blurred shadow this wide does. */
+.stack-item::before {
+  position: absolute;
+  top: -84px;
+  right: 0;
+  left: 0;
+  height: calc(84px + var(--sheet-radius));
+  content: '';
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.1) 35%, rgb(0 0 0 / 0.5));
+  pointer-events: none;
 }
 
 /* The first card lies on the blue sheet, where a black shadow would look like dirt. */
-.stack-item:first-child .stack-card {
-  box-shadow: none;
+.stack-item:first-child::before {
+  content: none;
 }
 
 .project-card {

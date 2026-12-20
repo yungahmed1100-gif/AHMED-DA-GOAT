@@ -15,8 +15,8 @@ interface FilmProps {
 }
 
 /**
- * A film of a website. The player itself exists only near the screen: even a paused one slows down everything
- * else that moves. The poster always lies under it. The button sits on the side the phone leaves free.
+ * A film of a website. The player itself exists only near the screen, because it holds on to a decoder and
+ * Chrome fits the frame rate of the page to it. The poster always lies under it. The button sits on the side the phone leaves free.
  */
 export function Film({ id, name, isMirrored, isNear, isCovered }: FilmProps) {
   const isMotionReduced = useReducedMotion() ?? false;

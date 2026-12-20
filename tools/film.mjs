@@ -4,7 +4,7 @@
 // It stays in assets-source/, because not every address in it is public. `lead` is the settling time before the first frame,
 // and `start` the second the loop and its poster begin with. For pages to play with rather than scroll, add
 // before: [button, ...], clicks: [[second, button], ...] and drags: [[from second, to second, [x, y], [x, y]], ...].
-// Writes OUT_DIR/<id>.mp4, which loops without a jump, and OUT_DIR/<id>-poster.png. Needs ffmpeg.
+// Writes OUT_DIR/<id>.mp4, which loops without a jump, <id>-small.mp4 for phones, and <id>-poster.png. Needs ffmpeg.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -15,6 +15,10 @@ const [scoresFile, out] = positionals;
 if (!scoresFile || !out) throw new Error('Usage: node tools/film.mjs SCORES.json OUT_DIR [--only id,id] [--fps 30]');
 const FPS = Number(values.fps);
 const FRAME_MS = 1000 / FPS;
+/** Chrome slows everything that scripts move to the frame rate of a film on the screen, so each frame is stored twice. */
+const SHOWN_FPS = 60;
+/** Width of the second file, for phones. */
+const SMALL_WIDTH = 768;
 const SIZE = { width: 1280, height: 720 };
 const SHARPNESS = 1.5;
 const DISSOLVE = 0.7;
@@ -111,9 +115,10 @@ async function film(browser, { id, url, seconds, moves = [[0, 0]], cursor = [760
   const length = total / FPS;
   // the finished loop can start anywhere, so it starts on its best picture
   const turn = start ? `[loop]split[c][d];[c]trim=start=${start},setpts=PTS-STARTPTS[best];[d]trim=0:${start},setpts=PTS-STARTPTS[rest];[best][rest]concat,` : '[loop]';
-  const filter = `[0]split[a][b];[a]trim=${DISSOLVE}:${length},setpts=PTS-STARTPTS[main];[b]trim=0:${DISSOLVE},setpts=PTS-STARTPTS[start];[main][start]xfade=duration=${DISSOLVE}:offset=${length - 2 * DISSOLVE}[loop];${turn}scale=${SIZE.width}:${SIZE.height}:flags=lanczos,format=yuv420p`;
+  const filter = `[0]split[a][b];[a]trim=${DISSOLVE}:${length},setpts=PTS-STARTPTS[main];[b]trim=0:${DISSOLVE},setpts=PTS-STARTPTS[start];[main][start]xfade=duration=${DISSOLVE}:offset=${length - 2 * DISSOLVE}[loop];${turn}scale=${SIZE.width}:${SIZE.height}:flags=lanczos,format=yuv420p,fps=${SHOWN_FPS}`;
   const quiet = ['-y', '-loglevel', 'error'];
   execFileSync('ffmpeg', [...quiet, '-framerate', String(FPS), '-i', `${frames}/%04d.jpg`, '-filter_complex', filter, '-c:v', 'libx264', '-preset', 'slow', '-crf', '28', '-movflags', '+faststart', `${out}/${id}.mp4`]);
+  execFileSync('ffmpeg', [...quiet, '-i', `${out}/${id}.mp4`, '-vf', `scale=${SMALL_WIDTH}:-2:flags=lanczos`, '-c:v', 'libx264', '-preset', 'slow', '-crf', '28', '-movflags', '+faststart', `${out}/${id}-small.mp4`]);
   execFileSync('ffmpeg', [...quiet, '-i', `${out}/${id}.mp4`, '-frames:v', '1', `${out}/${id}-poster.png`]);
   rmSync(frames, { recursive: true, force: true });
   console.log(id, `${length.toFixed(1)} s, ${total} frames`);
