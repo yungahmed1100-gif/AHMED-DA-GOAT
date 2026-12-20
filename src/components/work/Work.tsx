@@ -86,16 +86,20 @@ export function MoreWork() {
 }
 
 export function Contact() {
-  const { title, description, action } = siteConfig.contact;
+  const { title, description, actions } = siteConfig.contact;
   return (
     <footer id="contact" className="bg-wall px-5 py-28 text-chalk min-[860px]:px-10 min-[860px]:py-40">
       <div className="mx-auto max-w-[1360px]">
         <h2 className="max-w-[12ch] font-sign text-[clamp(48px,8vw,128px)] leading-[0.94] font-bold">{title}</h2>
         <p className="mt-6 text-lg text-mist">{description}</p>
-        <a href={action.href} target="_blank" rel="noreferrer" className="mt-8 inline-flex min-h-12 items-center gap-2 rounded-full bg-ice px-6 font-medium text-wall transition-colors hover:bg-chalk">
-          {action.label}
-          <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
-        </a>
+        <div className="mt-8 flex flex-wrap gap-3">
+          {actions.map(({ label, href }, index) => (
+            <a key={href} href={href} target="_blank" rel="noreferrer" className={`inline-flex min-h-12 items-center gap-2 rounded-full px-6 font-medium transition-colors ${index === 0 ? 'bg-ice text-wall hover:bg-chalk' : 'ring-1 ring-chalk/35 hover:bg-chalk/10'}`}>
+              {label}
+              <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
+            </a>
+          ))}
+        </div>
       </div>
     </footer>
   );

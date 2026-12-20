@@ -31,7 +31,7 @@ export function ProjectScene({ project, isMirrored }: { project: Project; isMirr
     <div onPointerMove={tilt} onPointerLeave={rest} className="project-scene">
       <motion.div style={{ rotateX, rotateY }} className="relative transform-3d">
         {film ? (
-          <Film id={id} name={name} />
+          <Film id={id} name={name} isMirrored={isMirrored} />
         ) : (
           <img
             src={`${IMAGE_BASE}${id}.webp`}
@@ -62,7 +62,8 @@ export function ProjectScene({ project, isMirrored }: { project: Project; isMirr
   );
 }
 
-function Film({ id, name }: { id: string; name: string }) {
+/** The button sits on the side the phone leaves free. */
+function Film({ id, name, isMirrored }: { id: string; name: string; isMirrored: boolean }) {
   const isMotionReduced = useReducedMotion() ?? false;
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isWanted, setIsWanted] = useState(!isMotionReduced);
@@ -107,7 +108,7 @@ function Film({ id, name }: { id: string; name: string }) {
         type="button"
         onClick={() => setIsWanted((current) => !current)}
         aria-label={isWanted ? 'Pause the film' : 'Play the film'}
-        className="absolute bottom-3 left-3 flex h-11 w-11 items-center justify-center rounded-full bg-wall/80 text-chalk transition-colors hover:bg-wall"
+        className={`absolute bottom-3 flex h-11 w-11 items-center justify-center rounded-full bg-wall/80 text-chalk transition-colors hover:bg-wall ${isMirrored ? 'right-3' : 'left-3'}`}
       >
         {isWanted ? <Pause aria-hidden="true" className="h-4 w-4" /> : <Play aria-hidden="true" className="h-4 w-4" />}
       </button>

@@ -12,6 +12,14 @@ export interface Project {
 /** Images in public/work: <id>.webp, -720.webp, -phone.webp and -logo.webp. A film uses .mp4 and -poster.webp. */
 export const featuredProjects: readonly Project[] = [
   {
+    id: 'bznsflow',
+    name: 'BznsFlow',
+    kind: 'My company',
+    description: 'AI and automation, set up and run for businesses in Oman and across the Gulf, in Arabic and English. Its assistant, Layla, answers WhatsApp and Instagram inquiries and hands each conversation to the owner.',
+    logo: { width: 226, height: 200, needsPlate: true },
+    url: 'https://www.bznsflowai.com/en',
+  },
+  {
     id: 'parametric-tower',
     name: 'Parametric Tower',
     kind: '3D film and viewer',

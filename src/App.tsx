@@ -1,5 +1,6 @@
 import { MotionConfig } from 'motion/react';
 import { Hero } from './components/hero/Hero';
+import { Profile } from './components/profile/Profile';
 import { Contact, FeaturedWork, MoreWork } from './components/work/Work';
 
 export function App() {
@@ -12,6 +13,7 @@ export function App() {
         <Hero />
         <FeaturedWork />
         <MoreWork />
+        <Profile />
       </main>
       <Contact />
     </MotionConfig>

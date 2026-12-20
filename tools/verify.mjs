@@ -308,7 +308,7 @@ async function checkWork() {
     await page.screenshot({ path: `${OUT}/work-${index + 1}.png` });
   }
   await page.locator('#more').evaluate((element) => element.scrollIntoView({ behavior: 'instant' }));
-  for (const image of await page.locator('#more img').all()) await image.scrollIntoViewIfNeeded();
+  for (const image of await page.locator('#more img, #profile img').all()) await image.scrollIntoViewIfNeeded();
   const broken = await page.waitForFunction(() => [...document.images].every((image) => image.complete && image.naturalWidth), null, { timeout: 15000 }).then(() => false, () => true);
   check('Every project image loads', !broken);
 
@@ -320,6 +320,24 @@ async function checkWork() {
   await page.locator('#more').evaluate((element) => element.scrollIntoView({ behavior: 'instant' }));
   await passFrames(page, 3);
   await page.screenshot({ path: `${OUT}/more.png` });
+  await context.close();
+}
+
+async function checkProfile() {
+  const { page, context } = await open({ viewport: DESKTOP });
+  const section = page.locator('#profile');
+  for (const [index, chapter] of (await section.locator('section').all()).entries()) {
+    await chapter.evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    await page.waitForFunction((position) => getComputedStyle(document.querySelectorAll('#profile section > div')[position]).opacity === '1', index);
+    await page.screenshot({ path: `${OUT}/profile-${index + 1}.png` });
+  }
+  const badges = await section.locator('img').evaluateAll(async (images) => {
+    await Promise.all(images.map((image) => image.decode()));
+    return images.filter((image) => Math.abs(image.naturalWidth / image.naturalHeight - image.width / image.height) < 0.02).length;
+  });
+  check('Both certificates show undistorted', badges === 2, `${badges}`);
+  const checks = await section.getByRole('link', { name: /^Verify/ }).evaluateAll((links) => links.map((link) => link.href));
+  check('Each certificate links to its proof', checks.length === 2 && checks.every((href) => href.startsWith('https://academy.claude.com/verify/')));
   await context.close();
 }
 
@@ -355,7 +373,7 @@ async function run(task, name = task.name) {
 
 try {
   const queue = [
-    checkLights, checkHead, checkWork, checkKeyboard, checkReducedMotion, checkWithoutWebGL, checkPhone, checkWidths,
+    checkLights, checkHead, checkWork, checkProfile, checkKeyboard, checkReducedMotion, checkWithoutWebGL, checkPhone, checkWidths,
     ...[[1024, 768], [1280, 720], [1440, 900], [1920, 1080]].map(([width, height]) => () => checkContrast({ viewport: { width, height } })),
     () => checkContrast({ ...PHONE, deviceScaleFactor: 1 }),
   ];

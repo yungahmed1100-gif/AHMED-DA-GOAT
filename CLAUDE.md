@@ -21,7 +21,7 @@ npm run verify -- --url http://localhost:5173           # same checks against th
 
 ## Architecture
 
-- **Content is separate from components.** `src/config/site.config.ts` and `src/config/projects.config.ts` hold all text and links. Colours and fonts are tokens in `@theme` in `src/index.css`. Animation timing comes from `src/motion.tokens.ts`.
+- **Content is separate from components.** `site.config.ts`, `projects.config.ts` and `profile.config.ts` in `src/config/` hold all text and links. Colours and fonts are tokens in `@theme` in `src/index.css`. Animation timing comes from `src/motion.tokens.ts`.
 - **The hero is two halves.** `Hero.tsx` and `FixturePanel.tsx` are ordinary React. `wall/lightWall.ts` is an imperative controller that owns power states, dragging, layout and the frame loop; React only calls `setFixture`, `setDimmer`, `reset` and `destroy`.
 - **One coordinate system.** Everything in `wall/` is in CSS pixels relative to the section, y down, with the plaster at z = 0. `renderer.ts` converts to device pixels.
 - **The heavy pass is cached.** `drawWall` and `drawFigure` run only when something changed. Every frame just copies both and draws the dust. Call `invalidate()` after any change that affects light.
