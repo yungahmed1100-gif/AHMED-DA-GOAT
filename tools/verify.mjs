@@ -369,7 +369,7 @@ async function checkProfile() {
     await page.screenshot({ path: `${OUT}/profile-${index + 1}.png` });
   }
   const weak = [];
-  for (const part of ['header', '#quotes', '#commitments', '#proofs', '#experience']) {
+  for (const part of ['header', '#commitments', '#proofs', '#experience']) {
     await section.locator(part).first().evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
     await page.waitForFunction(() => [...document.querySelectorAll('#profile [data-reveal]')].filter((element) => { const box = element.getBoundingClientRect(); return box.bottom > 0 && box.top < window.innerHeight * 0.8; }).every((element) => getComputedStyle(element).opacity === '1'));
     weak.push(...(await weakCopy(page, '#profile :is(p, h3, h4, blockquote, strong, .proof-row span)')));

@@ -30,13 +30,6 @@ export interface Certificate {
   verifyUrl?: string;
 }
 
-export interface Quote {
-  /** Word for word as the client approved it. Any change needs their approval again. */
-  words: string;
-  business: string;
-  place: string;
-}
-
 export interface Commitment {
   title: string;
   text: string;
@@ -53,7 +46,6 @@ interface Profile {
   location: string;
   summary: string;
   ambition: string;
-  quotes: { title: string; note: string; items: readonly Quote[] };
   commitments: { title: string; items: readonly Commitment[] };
   proofs: { title: string; items: readonly Proof[] };
   links: readonly LinkItem[];
@@ -73,15 +65,6 @@ export const profile: Profile = {
   summary:
     'I build for owners who answer customers between meetings. My systems reply for them in Arabic and English and keep the records. The owner still decides.',
   ambition: 'I want a small business in the Gulf to have systems as good as a large company’s, and I am starting in Oman.',
-  quotes: {
-    title: 'In my clients’ words',
-    note: 'Each business approved its quote in August 2026. The figures are BizBay’s own, from June to August 2026.',
-    items: [
-      { words: '242 enquiries in two months, one missed. I used to answer between meetings. Now every one gets a reply in two seconds and I read the summary at 9pm.', business: 'BizBay', place: 'Business brokerage, Bahrain' },
-      { words: 'Enquiries reach me already qualified, in the same sheet we already worked from. I stopped asking about budget on the first call — it’s there before I dial.', business: 'Mawa Real Estate', place: 'Property developer, Muscat' },
-      { words: 'Years of WhatsApp became one file per client. I stopped digging through threads to remember what we agreed.', business: 'Five Gates', place: 'Professional services, Bahrain' },
-    ],
-  },
   commitments: {
     title: 'What you can count on',
     items: [
@@ -93,7 +76,7 @@ export const profile: Profile = {
   proofs: {
     title: 'Check it yourself',
     items: [
-      { label: 'BznsFlow', href: 'https://www.bznsflowai.com/en', text: 'My company, with the client quotes on its front page' },
+      { label: 'BznsFlow', href: 'https://www.bznsflowai.com/en', text: 'My company, live in Arabic and English' },
       { label: 'Supply Flow', href: 'https://supply-flow-three.vercel.app', text: 'Ordering software for food distributors' },
       { label: 'Mekka Hijama', href: 'https://hijamamekka.com', text: 'A clinic’s site in Arabic, English and Urdu' },
       { label: 'GitHub', href: 'https://github.com/yungahmed1100-gif', text: 'My public code, including this site' },

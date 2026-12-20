@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { CERTIFICATE_SIZE, profile, type Certificate, type Quote, type Role } from '../../config/profile.config';
+import { CERTIFICATE_SIZE, profile, type Certificate, type Role } from '../../config/profile.config';
 import { LinkIcon, linkTarget } from '../LinkIcon';
 import { Reveal, RevealTitle } from '../Reveal';
 
@@ -13,21 +13,6 @@ function Chapter({ id, title, children }: { id: string; title: string; children:
       <RevealTitle as="h3" id={id} className="self-start font-sign text-[clamp(44px,5.4vw,84px)] leading-[0.92] text-berry lg:sticky lg:top-16">{title}</RevealTitle>
       <div>{children}</div>
     </section>
-  );
-}
-
-/** The first quote leads, across the full width. The others stand side by side under it. */
-function QuoteCard({ quote: { words, business, place }, index }: { quote: Quote; index: number }) {
-  const isLead = index === 0;
-  return (
-    <Reveal index={index} className={`flex flex-col justify-between gap-10 rounded-[28px] p-7 sm:p-10 ${isLead ? 'bg-berry text-chalk lg:col-span-2 lg:p-14' : 'bg-ice text-deep'}`}>
-      <blockquote className={`font-label text-balance ${isLead ? 'max-w-[22em] text-[clamp(34px,4.7vw,76px)] leading-[1.04]' : 'text-[clamp(28px,2.7vw,42px)] leading-[1.1]'}`}>“{words}”</blockquote>
-      <p className="text-body">
-        <strong className="font-label text-2xl leading-none font-normal">{business}</strong>
-        <br />
-        {place}
-      </p>
-    </Reveal>
   );
 }
 
@@ -68,7 +53,7 @@ function CertificateCard({ certificate: { id, title, issuer, issued, note, verif
 }
 
 export function Profile() {
-  const { title, name, role, location, summary, ambition, quotes, commitments, proofs, links, experience, skills, education, certificates } = profile;
+  const { title, name, role, location, summary, ambition, commitments, proofs, links, experience, skills, education, certificates } = profile;
   return (
     <section id="profile" aria-labelledby="profile-title" className="sheet sheet-lap bg-chalk px-5 pt-24 pb-32 text-deep min-[860px]:px-10 min-[860px]:pt-36 min-[860px]:pb-44">
       <div className="mx-auto max-w-[1360px]">
@@ -97,16 +82,6 @@ export function Profile() {
             </Reveal>
           </div>
         </header>
-
-        <section aria-labelledby="quotes" className="mt-24 min-[860px]:mt-36">
-          <RevealTitle as="h3" id="quotes" className="font-sign text-[clamp(52px,7.4vw,120px)] leading-[0.92] text-berry">{quotes.title}</RevealTitle>
-          <div className="mt-10 grid gap-5 lg:mt-14 lg:grid-cols-2">
-            {quotes.items.map((quote, index) => (
-              <QuoteCard key={quote.business} quote={quote} index={index} />
-            ))}
-          </div>
-          <p className="mt-6 text-note">{quotes.note}</p>
-        </section>
 
         <div className="mt-24 flex flex-col gap-24 min-[860px]:mt-32 min-[860px]:gap-32">
           <Chapter id="commitments" title={commitments.title}>
