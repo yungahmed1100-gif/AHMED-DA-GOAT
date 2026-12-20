@@ -1,10 +1,11 @@
 import { createDragging } from './dragging';
-import { FIGURE_HEIGHT, FIGURE_WIDTH, loadFigure } from './figure';
+import { FIGURE_HEIGHT, FIGURE_WIDTH, loadFigure, type Moves } from './figure';
 import { FIXTURES, defaultPlacements, nearestOnBar, toSegment, type Placement } from './fixtures';
+import { actAt, atRest } from './glance';
 import { createHeadline } from './headline';
 import { createPace } from './pace';
 import { eyesOf, placeFigure, type FigurePlace } from './placement';
-import { FACING_FRONT, advance, poseGap, poseTowards, reachable, type Pose } from './pose';
+import { FACING_FRONT, GLANCE, SHUT_VIEW, advance, glanceShares, poseGap, poseTowards, reachable, sharesFor, type Pose } from './pose';
 import { isChanging, powerAtStart, readLights, settled, switched, type Power } from './power';
 import { createRenderer } from './renderer';
 
@@ -25,8 +26,8 @@ interface Options {
 export interface LightWall {
   setFixture: (index: number, isOn: boolean) => void;
   setDimmer: (level: number) => void;
-  /** Lets the headline cycle through its phrases, or keeps the one it is on. */
-  setDecoding: (isOn: boolean) => void;
+  /** Lets the headline cycle through its phrases and the figure glance, or keeps both as they are. */
+  setMoving: (isOn: boolean) => void;
   /** Nothing is drawn while the next section covers the wall. */
   setCovered: (isCovered: boolean) => void;
   reset: () => void;
@@ -38,9 +39,21 @@ const FIGURE_ASPECT = FIGURE_WIDTH / FIGURE_HEIGHT;
 /** How far in front of the figure the cursor seems to be, in heights of the figure. Less makes the head turn further. */
 const CURSOR_DISTANCE = 0.53;
 const TURN_EASE_MS = 105;
+/** Nobody is leading the head here, so it takes its time. */
+const GLANCE_EASE_MS = 170;
 /** Degrees. */
 const SETTLED = 0.02;
 const MAX_FRAME_MS = 50;
+
+/** True where a mouse or trackpad leads the head. */
+export const CURSOR_QUERY = '(hover: hover) and (pointer: fine)';
+
+function movesFor(isMotionReduced: boolean): Moves {
+  if (isMotionReduced) return 'none';
+  if (window.matchMedia(CURSOR_QUERY).matches) return 'cursor';
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+  return connection?.saveData ? 'none' : 'glance';
+}
 
 const seconds = () => performance.now() / 1000;
 const clamp = (value: number, high: number) => Math.min(Math.max(value, 0), high);
@@ -51,6 +64,7 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
   const renderer = createRenderer(canvas);
   const headline = createHeadline({ heading, section, isMotionReduced });
   const pace = createPace();
+  const moves = movesFor(isMotionReduced);
 
   let bounds = { width: 1, height: 1 };
   let placements: readonly Placement[] = [];
@@ -63,6 +77,10 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
   let cursorLook: Pose = FACING_FRONT;
   let wantedLook: Pose = FACING_FRONT;
   let isViewLoaded = (_view: number) => false;
+  let isMoving = true;
+  /** Runs once the glance has loaded and the tubes burn steadily, and only while the hero shows. */
+  let actTime = 0;
+  let blink = 0;
   let isWallDirty = true;
   let areLettersDirty = false;
   let isFigureDirty = true;
@@ -129,9 +147,19 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
   function easeTurn(elapsed: number) {
     const gap = ({ lead, look }: typeof motion) => Math.max(poseGap(look, wantedLook), poseGap(lead, wantedLook));
     if (gap(motion) === 0) return;
-    const next = advance(motion, wantedLook, elapsed, TURN_EASE_MS);
+    const next = advance(motion, wantedLook, elapsed, moves === 'cursor' ? TURN_EASE_MS : GLANCE_EASE_MS);
     motion = gap(next) < SETTLED ? { lead: wantedLook, look: wantedLook } : next;
     isFigureDirty = true;
+  }
+
+  function act(elapsed: number) {
+    if (moves !== 'glance' || !isViewLoaded(SHUT_VIEW) || power.some(isChanging)) return;
+    actTime = isMoving ? actTime + elapsed : atRest(actTime);
+    const next = actAt(actTime);
+    if (next.blink !== blink) isFigureDirty = true;
+    blink = next.blink;
+    wantedLook = next.target;
+    canvas.dataset.glance = blink === 1 ? 'shut' : poseGap(motion.look, GLANCE) < 0.5 ? 'over' : motion.look === wantedLook ? 'front' : 'moving';
   }
 
   function draw(now: number) {
@@ -147,10 +175,12 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
     if (power.some(isChanging)) isWallDirty = true;
     power = settled(power, time);
     const isBusy = power.some(isChanging);
+    act(elapsed);
     if (!isMotionReduced) easeTurn(elapsed);
 
     const lights = readLights(power, placements, dimmer, time);
-    const pose = hasFigure && place ? { ...place, look: motion.look } : null;
+    const shares = moves === 'glance' && isViewLoaded(SHUT_VIEW) ? glanceShares(motion.look, blink) : sharesFor(motion.look, isViewLoaded);
+    const pose = hasFigure && place ? { ...place, look: motion.look, shares } : null;
     if (renderer.setDetail(pace.next(elapsed, isWallDirty || areLettersDirty || isFigureDirty))) isWallDirty = true;
     if (isWallDirty || areLettersDirty) {
       renderer.drawWall(lights, pose, !isWallDirty);
@@ -185,7 +215,7 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
     },
   });
 
-  /** The head follows the cursor. Touch has no resting cursor, so there it keeps facing front. */
+  /** The head follows the cursor. Touch has no resting cursor, so there the figure acts on its own, see glance.ts. */
   function handleLook(event: PointerEvent) {
     if (event.pointerType !== 'mouse' || dragging.isActive() || !place) return;
     const { x, y } = toSection(event);
@@ -213,7 +243,7 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
   resizeObserver.observe(section);
   viewObserver.observe(section);
   document.addEventListener('visibilitychange', handleVisibility);
-  if (!isMotionReduced) {
+  if (moves === 'cursor') {
     window.addEventListener('pointermove', handleLook, { passive: true });
     document.documentElement.addEventListener('pointerleave', handleLeave);
   }
@@ -224,12 +254,12 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
   });
   loadFigure(renderer.gl, {
     base: figureBase,
-    canTurn: !isMotionReduced && window.matchMedia('(hover: hover) and (pointer: fine)').matches,
+    moves,
     isCancelled: () => isDestroyed,
     onView: (figure) => {
       renderer.setFigure(figure);
       isViewLoaded = (view) => Boolean(figure.views[view]);
-      wantedLook = reachable(cursorLook, isViewLoaded);
+      if (moves === 'cursor') wantedLook = reachable(cursorLook, isViewLoaded);
       canvas.dataset.views = String(figure.views.filter(Boolean).length);
       isFigureDirty = true;
       if (hasFigure) return;
@@ -248,7 +278,10 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
       dimmer = level;
       invalidate();
     },
-    setDecoding: headline.setRunning,
+    setMoving: (next) => {
+      isMoving = next;
+      headline.setRunning(next);
+    },
     setCovered: (next) => {
       isCovered = next;
       schedule();

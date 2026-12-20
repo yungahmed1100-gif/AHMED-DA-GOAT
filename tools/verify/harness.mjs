@@ -48,6 +48,10 @@ export const waitForPoses = (page) =>
 export const waitForHeadline = (page, moment) =>
   page.waitForFunction((wanted) => document.querySelector('.hero canvas').dataset.headline?.endsWith(wanted), moment, { timeout: 30000, polling: 'raf' });
 
+/** Waits for a moment in the look over the glasses that phones show: front, moving, over or shut. */
+export const waitForGlance = (page, moment) =>
+  page.waitForFunction((wanted) => document.querySelector('.hero canvas').dataset.glance === wanted, moment, { timeout: 30000, polling: 'raf' });
+
 export const wallDraws = (page) => page.evaluate(() => Number(document.querySelector('.hero canvas').dataset.wallDraws));
 
 export const passFrames = (page, count) =>

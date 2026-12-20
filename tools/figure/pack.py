@@ -4,7 +4,8 @@ uv run --with numpy --with pillow --with scipy python tools/figure/pack.py RENDE
 color-NN.webp  the figure under all six lights at once, with its outline
 front-small.webp  the same for the front, smaller
 light-NN.webp  six grey tiles: how much of that each light gives. Stored as a square root, so dark parts keep detail
-depth-NN.bin   how far away the figure is at a grid of points, 16 bits each, for bending one pose into the next"""
+depth-NN.bin   how far away the figure is at a grid of points, 16 bits each, for bending one pose into the next
+glance-N-*     the same for each step down to the look over the glasses, smaller, and glance-shut.webp with the eyes closed"""
 import sys
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).parent))
 from headpose import PITCHES, YAWS
+from lookover import STEPS
 
 RENDERS, OUT = map(Path, sys.argv[1:3])
 TILES = ((('sides', 0), ('sides', 1), ('sides', 2)), (('rest', 0), ('rest', 1), ('rest', 2)))     # left, right, top / bottom, front, behind
@@ -74,12 +76,15 @@ def depth_grid(position, scale):
     return (np.clip((sampled - DEPTH[0]) / (DEPTH[1] - DEPTH[0]), 0, 1) * 65535 + 0.5).astype('<u2')
 
 
-OUT.mkdir(parents=True, exist_ok=True)
-total = 0
-for index, (yaw, pitch) in enumerate((yaw, pitch) for yaw in YAWS for pitch in PITCHES):
-    source = RENDERS / f'{yaw:+.0f}_{pitch:+.0f}.npz'
-    if not source.exists():
-        continue
+def save(picture, file, width=None):
+    image = Image.fromarray((picture * 255 + 0.5).astype('uint8'))
+    if width:
+        image = image.resize((width, round(width * image.height / image.width)), Image.LANCZOS)
+    image.save(file, quality=86, method=6, alpha_quality=90)
+
+
+def pack(source):
+    """Colour with outline, the six tiles, the depths, and the share of pixels that came out too bright."""
     data = {name: np.maximum(np.nan_to_num(values.astype('f4')), 0) for name, values in np.load(source).items()}
     scale = data['all'].shape[1] / DRAWN_AT
     data = polish_jacket(data, scale)
@@ -91,16 +96,41 @@ for index, (yaw, pitch) in enumerate((yaw, pitch) for yaw in YAWS for pitch in P
     part = lambda name, channel: shrink(lit[name][..., channel], small) / np.maximum(shrink(lit['all'][..., channel], small), 1e-4)
     tiles = np.block([[np.sqrt(np.clip(part(*cell) / LIGHT_RANGE, 0, 1)) for cell in row] for row in TILES])
     color = np.clip(lit['all'] * EXPOSURE, 0, 1)
-
     edge = np.clip(np.minimum(np.arange(width), width - 1 - np.arange(width)) / (SIDE_FADE * scale), 0, 1)
     picture = np.dstack([color ** (1 / 2.2), alpha * edge * edge * (3 - 2 * edge)])
+    return picture, Image.fromarray((tiles * 255 + 0.5).astype('uint8')), depth_grid(data['position'], scale), (color[inside] >= 1).mean()
+
+
+def report(name, files, bright):
+    print(name, [file.stat().st_size // 1024 for file in files], 'KB, too bright: %.2f%%' % (100 * bright))
+    return sum(file.stat().st_size for file in files)
+
+
+OUT.mkdir(parents=True, exist_ok=True)
+total = 0
+for index, (yaw, pitch) in enumerate((yaw, pitch) for yaw in YAWS for pitch in PITCHES):
+    source = RENDERS / f'{yaw:+.0f}_{pitch:+.0f}.npz'
+    if not source.exists():
+        continue
+    picture, tiles, depths, bright = pack(source)
     files = [OUT / f'{kind}-{index:02d}.{ending}' for kind, ending in (('color', 'webp'), ('light', 'webp'), ('depth', 'bin'))]
-    image = Image.fromarray((picture * 255 + 0.5).astype('uint8'))
-    image.save(files[0], quality=86, method=6, alpha_quality=90)
+    save(picture, files[0])
     if (yaw, pitch) == (0, 0):      # for phones, and for the page without WebGL
-        image.resize((DRAWN_AT, round(DRAWN_AT * height / width)), Image.LANCZOS).save(OUT / 'front-small.webp', quality=86, method=6, alpha_quality=90)
-    Image.fromarray((tiles * 255 + 0.5).astype('uint8')).save(files[1], quality=82, method=6)
-    files[2].write_bytes(depth_grid(data['position'], scale).tobytes())
-    total += sum(file.stat().st_size for file in files)
-    print(index, yaw, pitch, [file.stat().st_size // 1024 for file in files], 'KB, too bright: %.2f%%' % (100 * (color[inside] >= 1).mean()))
+        save(picture, OUT / 'front-small.webp', DRAWN_AT)
+    tiles.save(files[1], quality=82, method=6)
+    files[2].write_bytes(depths.tobytes())
+    total += report(f'{index} {yaw} {pitch}', files, bright)
+
+for step in range(1, STEPS + 1):
+    source = RENDERS / f'over-{step}.npz'
+    if not source.exists():
+        continue
+    picture, tiles, depths, bright = pack(source)
+    files = [OUT / f'glance-{step}-{kind}' for kind in ('color.webp', 'light.webp', 'depth.bin')]
+    save(picture, files[0], DRAWN_AT)
+    tiles.save(files[1], quality=82, method=6)
+    files[2].write_bytes(depths.tobytes())
+    total += report(f'glance {step}', files, bright)
+if (RENDERS / 'shut.npz').exists():
+    save(pack(RENDERS / 'shut.npz')[0], OUT / 'glance-shut.webp', DRAWN_AT)
 print(f'total {total / 1e6:.2f} MB')

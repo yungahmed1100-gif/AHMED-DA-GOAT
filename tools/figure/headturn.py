@@ -1,15 +1,21 @@
 """Renders the figure in each head pose, once per light direction, plus where every pixel is in space.
-blender --background FIGURE.blend --addons cycles --python tools/figure/headturn.py -- OUT_DIR [SAMPLES] [yaw:pitch,...] [WIDTH]"""
+blender --background FIGURE.blend --addons cycles --python tools/figure/headturn.py -- OUT_DIR [SAMPLES] [yaw:pitch,...] [WIDTH]
+Besides angles, the list of poses takes `over-1`, `over-2`, `over-3` and `shut`: the way down to the look over the
+glasses, and its end with the eyes closed."""
 import bpy, math, os, sys, time
 import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lookover
 from headpose import PITCHES, YAWS, share, turn
 
 OUT, *rest = sys.argv[sys.argv.index('--') + 1:]
 SAMPLES = int(rest[0]) if rest else 22
-POSES = [tuple(map(float, pose.split(':'))) for pose in rest[1].split(',')] if len(rest) > 1 and rest[1] else sorted(((yaw, pitch) for yaw in YAWS for pitch in PITCHES), key=lambda pose: abs(pose[0]) + abs(pose[1]))
+# how far down the head is, and how far the eyes are closed
+LOOKS = {**{f'over-{step}': (step / lookover.STEPS, 0) for step in range(1, lookover.STEPS + 1)}, 'shut': (1, 1)}
+read_pose = lambda text: (0, lookover.PITCH * LOOKS[text][0], text) if text in LOOKS else (*map(float, text.split(':')), None)
+POSES = [read_pose(pose) for pose in rest[1].split(',')] if len(rest) > 1 and rest[1] else sorted(((yaw, pitch, None) for yaw in YAWS for pitch in PITCHES), key=lambda pose: abs(pose[0]) + abs(pose[1]))
 WIDTH = int(rest[2]) if len(rest) > 2 else 1280
 HEIGHT = round(WIDTH * 1096 / 1280)
 BOX = (0.20, 1.47)          # lowest and highest point shown
@@ -102,9 +108,8 @@ def eye_centre(points):
     return middle + solution[:3]
 
 
-def glance(points, centre, yaw, pitch):
-    """The eyes lead: they go a little further than the head."""
-    a, b = math.radians(yaw) * EYE_LEAD, math.radians(pitch) * EYE_LEAD
+def roll_eye(points, centre, yaw, pitch):
+    a, b = math.radians(yaw), math.radians(pitch)
     x, y, z = (points - centre).T
     y, z = y * math.cos(b) - z * math.sin(b), y * math.sin(b) + z * math.cos(b)
     x, y = x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)
@@ -138,10 +143,19 @@ for link in list(tree.links):
         tree.links.new(anchor.outputs['Vector'], link.to_socket)
 
 
-def pose_figure(yaw, pitch):
+at_rest = {thing.name: points for thing, _, points, *_ in parts}
+eyes = [lookover.Eye(centre, np.linalg.norm(points - centre, axis=1).mean(), rest_pose, at_rest[thing.name.replace('Eye', 'Cornea')]) for thing, _, points, _, centre in parts if thing.name.startswith('Eye')]
+
+
+def pose_figure(yaw, pitch, look):
+    way, shut = LOOKS.get(look, (0, 0))
     for thing, inverse, points, amount, centre in parts:
         if centre is not None:
-            points = glance(points, centre, yaw, pitch)
+            # the eyes lead: they go a little further than the head
+            middle = next(eye.centre for eye in eyes if eye.centre[0] * centre[0] > 0)
+            points = roll_eye(points, middle, 0, -lookover.EYES_UP * way * (1 - shut)) if look else roll_eye(points, centre, yaw * EYE_LEAD, pitch * EYE_LEAD)
+        elif look and thing.name in ('Ahmed', 'Lashes', 'Brows', 'Down'):
+            points = lookover.express(points, eyes, way, shut, thing.name == 'Lashes')
         local = world(turn(points, amount, yaw, pitch), inverse).astype('f4')
         if thing.type == 'CURVE':
             for point, place in zip(spline_points(thing.data), local):
@@ -183,12 +197,12 @@ for group in lamps.values():
         thing.location = CENTRE + way * 3.4
         thing.rotation_euler = way.to_track_quat('Z', 'Y').to_euler()
 
-for yaw, pitch in POSES:
-    target = f'{OUT}/{yaw:+.0f}_{pitch:+.0f}.npz'
+for yaw, pitch, look in POSES:
+    target = f'{OUT}/{look}.npz' if look else f'{OUT}/{yaw:+.0f}_{pitch:+.0f}.npz'
     if os.path.exists(target):
         continue
     started = time.time()
-    pose_figure(yaw, pitch)
+    pose_figure(yaw, pitch, look)
     passes = {}
     for name, colours in PASSES.items():
         for light, group in lamps.items():
@@ -201,4 +215,4 @@ for yaw, pitch in POSES:
     passes['position'] = render()
     layer.material_override, scene.cycles.samples, scene.cycles.use_denoising = None, SAMPLES, True
     np.savez(target, **passes)
-    print('RESULT', yaw, pitch, f'{time.time() - started:.0f}s', flush=True)
+    print('RESULT', yaw, pitch, look or '', f'{time.time() - started:.0f}s', flush=True)

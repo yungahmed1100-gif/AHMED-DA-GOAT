@@ -1,5 +1,5 @@
 // The wall, the figure, the headline and the menu.
-import { DESKTOP, OUT, check, open, passFrames, waitForHeadline, waitForLights, waitForPoses, wallDraws } from './harness.mjs';
+import { DESKTOP, OUT, PHONE, check, open, passFrames, waitForGlance, waitForHeadline, waitForLights, waitForPoses, wallDraws } from './harness.mjs';
 import { brightness, redShare, weakCopy, findGlasses } from './pictures.mjs';
 
 const IDLE_FRAMES = 60;
@@ -83,6 +83,41 @@ export async function checkHead() {
   const rested = await findGlasses(page, clip);
   check('The head faces front again when the cursor leaves', Math.hypot(rested.x - front.x, rested.y - front.y) < 2.5, `${Math.hypot(rested.x - front.x, rested.y - front.y).toFixed(1)} px off`);
   await context.close();
+}
+
+/** Phones have no cursor, so there the figure looks over the glasses by itself. */
+export async function checkGlance() {
+  const { page, context } = await open(PHONE);
+  await waitForLights(page);
+  const clip = await page.evaluate(() => {
+    const [x, y, tall] = document.querySelector('.hero canvas').dataset.face.split(' ').map(Number);
+    return { x: x - tall * 0.104, y: y - tall * 0.0625, width: tall * 0.208, height: tall * 0.16 };
+  });
+  const places = {};
+  for (const moment of ['front', 'over', 'shut', 'over', 'front']) {
+    await waitForGlance(page, moment);
+    if (moment === 'shut') continue;      // too short for a picture
+    places[`${moment}${moment in places ? ' again' : ''}`] = await findGlasses(page, clip);
+    await page.screenshot({ path: `${OUT}/glance-${moment}.png` });
+  }
+  const drop = places.over.y - places.front.y;
+  const off = Math.hypot(places['front again'].x - places.front.x, places['front again'].y - places.front.y);
+  check('Phone: the figure looks over the glasses, blinks, and faces front again', drop > 6 && off < 1.5, `glasses ${drop.toFixed(0)} px lower, then ${off.toFixed(1)} px off`);
+
+  await page.getByRole('button', { name: 'Lights', exact: true }).tap();
+  await page.getByRole('switch', { name: 'Movement' }).tap();
+  await waitForGlance(page, 'front');
+  const isStill = await page.waitForFunction(() => document.querySelector('.hero canvas').dataset.glance !== 'front', null, { timeout: 12000, polling: 'raf' }).then(() => false, () => true);
+  check('Phone: the movement can be switched off', isStill);
+  await context.close();
+
+  const careful = await open(PHONE, () => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+  const asked = [];
+  careful.page.on('request', (request) => asked.push(request.url()));
+  await waitForLights(careful.page);
+  await passFrames(careful.page, 60);
+  check('Phone: data saver leaves the glance out', !asked.some((address) => address.includes('glance')) && (await careful.page.evaluate(() => document.querySelector('.hero canvas').dataset.views)) === '1');
+  await careful.context.close();
 }
 
 export async function checkHeadline() {

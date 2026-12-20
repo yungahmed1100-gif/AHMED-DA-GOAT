@@ -20,7 +20,7 @@ async function load(src: string): Promise<Response> {
   return response;
 }
 
-const loadImage = async (src: string) => createImageBitmap(await (await load(src)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+export const loadImage = async (src: string) => createImageBitmap(await (await load(src)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 const loadDepth = async (src: string) => new Uint16Array(await (await load(src)).arrayBuffer());
 
 /** Fetches, decodes and computes everything one head pose needs. Heavy, so a worker does it where it can. */

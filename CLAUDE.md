@@ -33,7 +33,8 @@ npm run verify -- --quick                               # without the timing che
 - **The heavy pass is cached.** `drawWall` and `drawFigure` run only when something changed, and while the headline decodes only the part of the wall near it. Every frame just copies both and draws the dust. Call `invalidate()` after any change that affects light.
 - **The headline is real text.** Every phrase lies in the `h1`, transparent and on the same spot. `glyphMask.ts` measures each character with a Range and the shader draws it in the same place, so font changes belong in CSS only. The mask covers only the headline: red is the shape, green marks letters that are still resolving.
 - **Decoding.** `scramble/scramble.ts` is the pure engine, for the headline (`wall/headline.ts`), the menu (`ScrambleLink.tsx`) and everything written in About (`Decode.tsx`, played by `player.ts`, which keeps every letter in a cell of its measured width so lines never rebreak). Time reaches the headline only through the frame loop, so whatever stops the loop also pauses the phrases. Phrases are in `site.config.ts`, two lines each.
-- **`canvas.dataset`** (`headline`, `lights`, `figure`, `views`, `face`, `wallDraws`) tells `tools/verify.mjs` when the scene has settled. Keep it in step with the controller.
+- **Without a cursor the figure acts on its own.** `wall/glance.ts` is the timeline: every 10.5 seconds the head dips, the eyes look over the glasses, blink, and return to the front. It rests in between, so phones can too. The "Movement" switch, reduced motion and data saver turn it off.
+- **`canvas.dataset`** (`headline`, `lights`, `figure`, `views`, `face`, `glance`, `wallDraws`) tells `tools/verify.mjs` when the scene has settled. Keep it in step with the controller.
 
 - **Sections lie on each other.** `.sheet` and `.sheet-lap` in `styles/pieces.css` overlap them by `--sheet-radius`, so every section needs that much extra padding at the bottom. The hero pins inside `.hero-track` and sinks with `sinkLook` from `stack.ts` (`useHeroCover.ts`).
 - **Shared pieces** in `styles/pieces.css`: `.sheet-pad`, `.pill`, `.link`, `.title-1`, `.title-2`. Things that ease in use `Reveal.tsx`. `SmoothScroll.tsx` loads Lenis for stepped mouse wheels only.
@@ -57,11 +58,13 @@ The figure is pre-rendered, because a quarter of a million hairs cannot run live
 - `light-NN.webp`: six grey tiles, one per light direction. `FIGURE_FRAGMENT` mixes them to match the bars, so the lights still work when dragged.
 - `depth-NN.bin`: a grid of distances. `FIGURE_VERTEX` uses it to bend a rendered pose into any pose near it, so the head moves smoothly between the 15.
 
+Phones load the front and four more: `glance-1` to `glance-3` are steps on the way down to the look over the glasses, and `glance-shut.webp` is the last one with closed eyes. `tools/figure/lookover.py` moves eyes, lids and brows for them. Fewer steps make the glasses stretch on the way.
+
 `view.worker.ts` fetches, decodes and unbends the poses away from the page. `front-small.webp` is the front for phones and for the page without WebGL.
 
-`wall/pose.ts` decides where the head looks and which poses to mix. `wall/shape.ts` is the geometry: the neck, the pivot and the camera. It repeats `tools/figure/headpose.py` and the camera in `headturn.py`, so change them together. The front loads first; the rest load only with a mouse and without reduced motion.
+`wall/pose.ts` decides where the head looks and which poses to mix. `wall/shape.ts` is the geometry: the neck, the pivot and the camera. It repeats `tools/figure/headpose.py` and the camera in `headturn.py`, so change them together. The front loads first; the rest of the 15 load only with a mouse and without reduced motion.
 
-To rebuild, run `tools/figure/headturn.py` in Blender on the suit `.blend` in `assets-source/me/model-v7/`, 1920 wide (about two hours), then `tools/figure/pack.py`. The usage line is at the top of each.
+To rebuild, run `tools/figure/headturn.py` in Blender on the suit `.blend` in `assets-source/me/model-v7/`, 1920 wide (about two hours, and the glance is a separate list of poses: `over-1,over-2,over-3,shut`), then `tools/figure/pack.py`. The usage line is at the top of each.
 
 ## Assets
 

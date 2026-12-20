@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { siteConfig } from '../../config/site.config';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { STAGGER, enter } from '../../motion.tokens';
 import { Monogram, Wordmark } from '../brand/Logo';
 import { ScrambleLink } from '../scramble/ScrambleLink';
 import { FixturePanel } from './FixturePanel';
 import { useHeroCover } from './useHeroCover';
 import { FIGURE_HEIGHT, FIGURE_WIDTH, stillFigureSrc } from './wall/figure';
-import { createLightWall, type LightWall } from './wall/lightWall';
+import { CURSOR_QUERY, createLightWall, type LightWall } from './wall/lightWall';
 
 const FIGURE_BASE = '/figure/';
 const RISE = { opacity: 0, y: 18, filter: 'blur(8px)' };
@@ -23,6 +24,7 @@ const SHOWN = { opacity: 1 };
  */
 export function Hero() {
   const isMotionReduced = useReducedMotion() ?? false;
+  const hasCursor = useMediaQuery(CURSOR_QUERY);
   const [isUnsupported, setIsUnsupported] = useState(false);
   const [isPanelOpen, setIsPanelOpen] = useState(false);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -131,8 +133,8 @@ export function Hero() {
               isOpen={isPanelOpen}
               onClose={closePanel}
               onSwitch={(index, isOn) => wallRef.current?.setFixture(index, isOn)}
-              hasMovingHeadline={!isMotionReduced}
-              onDecode={(isOn) => wallRef.current?.setDecoding(isOn)}
+              moving={isMotionReduced ? null : hasCursor ? 'Headline' : 'Movement'}
+              onMove={(isOn) => wallRef.current?.setMoving(isOn)}
               onDim={(level) => wallRef.current?.setDimmer(level)}
               onReset={() => wallRef.current?.reset()}
             />

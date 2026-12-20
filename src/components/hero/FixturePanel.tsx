@@ -8,9 +8,9 @@ interface FixturePanelProps {
   isOpen: boolean;
   onClose: () => void;
   onSwitch: (index: number, isOn: boolean) => void;
-  /** False with reduced motion: the headline then never changes, so it needs no switch. */
-  hasMovingHeadline: boolean;
-  onDecode: (isOn: boolean) => void;
+  /** What moves by itself, and so needs a switch. Nothing does with reduced motion. */
+  moving: 'Headline' | 'Movement' | null;
+  onMove: (isOn: boolean) => void;
   onDim: (level: number) => void;
   onReset: () => void;
 }
@@ -20,9 +20,9 @@ const MAX_DIM = 100;
 const HEADLINE_COLOR = 'var(--color-mist)';
 const ROW = 'flex min-h-11 cursor-pointer items-center gap-3 text-note';
 
-export function FixturePanel({ ref, isOpen, onClose, onSwitch, hasMovingHeadline, onDecode, onDim, onReset }: FixturePanelProps) {
+export function FixturePanel({ ref, isOpen, onClose, onSwitch, moving, onMove, onDim, onReset }: FixturePanelProps) {
   const [isOn, setIsOn] = useState<readonly boolean[]>(FIXTURES.map(({ isOnByDefault }) => isOnByDefault));
-  const [isDecoding, setIsDecoding] = useState(true);
+  const [isMoving, setIsMoving] = useState(true);
   const [dimmer, setDimmer] = useState(MAX_DIM);
   const [message, setMessage] = useState('');
 
@@ -32,10 +32,10 @@ export function FixturePanel({ ref, isOpen, onClose, onSwitch, hasMovingHeadline
     onSwitch(index, next);
   };
 
-  const toggleHeadline = (next: boolean) => {
-    setIsDecoding(next);
-    setMessage(`Headline ${next ? 'changing' : 'held'}.`);
-    onDecode(next);
+  const toggleMoving = (next: boolean) => {
+    setIsMoving(next);
+    setMessage(`${moving} ${next ? 'on' : 'held'}.`);
+    onMove(next);
   };
 
   const dim = (value: number) => {
@@ -78,11 +78,11 @@ export function FixturePanel({ ref, isOpen, onClose, onSwitch, hasMovingHeadline
             <span className="ml-auto hidden text-mist desk:block">{colorName}</span>
           </label>
         ))}
-        {hasMovingHeadline && (
+        {moving && (
           <label className={ROW}>
-            <input type="checkbox" role="switch" checked={isDecoding} onChange={(event) => toggleHeadline(event.target.checked)} className="light-switch" style={{ '--light': HEADLINE_COLOR } as React.CSSProperties} />
-            <span>Headline</span>
-            <span className="ml-auto hidden text-mist desk:block">{isDecoding ? 'Changing' : 'Held'}</span>
+            <input type="checkbox" role="switch" checked={isMoving} onChange={(event) => toggleMoving(event.target.checked)} className="light-switch" style={{ '--light': HEADLINE_COLOR } as React.CSSProperties} />
+            <span>{moving}</span>
+            <span className="ml-auto hidden text-mist desk:block">{isMoving ? 'Changing' : 'Held'}</span>
           </label>
         )}
       </fieldset>

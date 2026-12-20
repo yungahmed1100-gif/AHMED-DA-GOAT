@@ -1,7 +1,6 @@
 import { deleteFigure, type Figure, type FigureView } from './figure';
 import { createProgram, createTarget, deleteTarget, type Program, type Target } from './gl';
 import type { Passes } from './passes';
-import { sharesFor } from './pose';
 import type { FigurePose, Lights, Rect } from './scene';
 import { FIGURE_DEPTH_FRAGMENT, FIGURE_FRAGMENT, FIGURE_VERTEX } from './shaders/figure';
 import { VALUES_PER_POINT } from './shape';
@@ -54,7 +53,7 @@ export function createFigureLayer(gl: WebGLRenderingContext, passes: Passes) {
     gl.uniform1f(program.uniform('glow'), lights.glow * 0.05);
     passes.setLights(program, lights);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, triangles);
-    for (const { view, weight } of sharesFor(pose.look, (index) => Boolean(views[index]))) {
+    for (const { view, weight } of pose.shares) {
       const loaded = views[view];
       if (!loaded) continue;
       // The views add up to one picture, so within a view every spot may be drawn only once: nearest first.

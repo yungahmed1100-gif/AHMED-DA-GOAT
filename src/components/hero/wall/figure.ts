@@ -1,6 +1,7 @@
 import { createTexture } from './gl';
-import { FRONT, VIEWS, loadOrder } from './pose';
+import { FACING_FRONT, FRONT, GLANCE_VIEW, GLANCE_VIEWS, SHUT_VIEW, VIEWS, VIEW_COUNT, loadOrder } from './pose';
 import { GRID_COLUMNS, GRID_ROWS } from './shape';
+import { loadImage, type ViewRequest } from './view';
 import { createViewLoader } from './viewLoader';
 
 /** The figure in one head pose: its colour and outline, how bright it is under each of six lights, and its shape. */
@@ -21,7 +22,6 @@ export const FIGURE_WIDTH = 1280;
 export const FIGURE_HEIGHT = 1096;
 
 const numbered = (view: number) => String(view).padStart(2, '0');
-const figureColorSrc = (base: string, view: number) => `${base}color-${numbered(view)}.webp`;
 /** The front in a smaller size, for phones and for the page without WebGL. */
 export const stillFigureSrc = (base: string) => `${base}front-small.webp`;
 /** A worker has another address than the page, so it needs full ones. */
@@ -57,26 +57,44 @@ const quietMoment = () =>
     else setTimeout(resolve, 24);
   });
 
+/** What the head will do: follow the cursor, look over the glasses now and then, or keep still. Each needs other views. */
+export type Moves = 'cursor' | 'glance' | 'none';
+
 interface LoadOptions {
   base: string;
-  /** Without a mouse the head never turns, so one view is enough. */
-  canTurn: boolean;
+  moves: Moves;
   isCancelled: () => boolean;
   onView: (figure: Figure) => void;
 }
 
-/** Loads the front, then the rest one at a time, reporting after each so the head can turn as soon as possible. */
-export async function loadFigure(gl: WebGLRenderingContext, { base, canTurn, isCancelled, onView }: LoadOptions): Promise<void> {
-  let figure: Figure = { views: VIEWS.map(() => null), ...createTriangles(gl) };
+function requestsFor(moves: Moves, base: string): readonly (ViewRequest & { view: number })[] {
+  const files = (color: string, light: string, depth: string) => ({ color: absolute(color), light: absolute(light), depth: absolute(depth) });
+  const ofGrid = (view: number, color = `${base}color-${numbered(view)}.webp`) => ({
+    view,
+    pose: VIEWS[view],
+    ...files(color, `${base}light-${numbered(view)}.webp`, `${base}depth-${numbered(view)}.bin`),
+  });
+  if (moves === 'cursor') return loadOrder().map((view) => ofGrid(view));
+  const front = { ...ofGrid(FRONT, stillFigureSrc(base)), pose: FACING_FRONT };
+  if (moves === 'none') return [front];
+  const down = GLANCE_VIEWS.map(({ view, pose }, step) => {
+    const name = `${base}glance-${step + 1}`;
+    return { view, pose, ...files(`${name}-color.webp`, `${name}-light.webp`, `${name}-depth.bin`) };
+  });
+  return [front, ...down];
+}
+
+/** Loads the front, then the rest one at a time, reporting after each so the head can move as soon as possible. */
+export async function loadFigure(gl: WebGLRenderingContext, { base, moves, isCancelled, onView }: LoadOptions): Promise<void> {
+  let figure: Figure = { views: Array.from({ length: VIEW_COUNT }, () => null), ...createTriangles(gl) };
+  const add = (view: number, loaded: FigureView) => {
+    figure = { ...figure, views: figure.views.map((current, index) => (index === view ? loaded : current)) };
+    onView(figure);
+  };
   const loader = createViewLoader();
   try {
-    for (const view of canTurn ? loadOrder() : [FRONT]) {
-      const files = await loader.load({
-        color: absolute(canTurn ? figureColorSrc(base, view) : stillFigureSrc(base)),
-        light: absolute(`${base}light-${numbered(view)}.webp`),
-        depth: absolute(`${base}depth-${numbered(view)}.bin`),
-        pose: VIEWS[view],
-      });
+    for (const { view, ...request } of requestsFor(moves, base)) {
+      const files = await loader.load(request);
       const steps = [() => upload(gl, files.color, gl.RGBA), () => upload(gl, files.light, gl.LUMINANCE)];
       const textures: WebGLTexture[] = [];
       for (const step of steps) {
@@ -87,10 +105,14 @@ export async function loadFigure(gl: WebGLRenderingContext, { base, canTurn, isC
       const points = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, points);
       gl.bufferData(gl.ARRAY_BUFFER, files.shape, gl.STATIC_DRAW);
-      const loaded = { color: textures[0], light: textures[1], points };
-      figure = { ...figure, views: figure.views.map((current, index) => (index === view ? loaded : current)) };
-      onView(figure);
+      add(view, { color: textures[0], light: textures[1], points });
     }
+    const glance = figure.views[GLANCE_VIEW];
+    if (!glance) return;
+    const shut = await loadImage(absolute(`${base}glance-shut.webp`));
+    await quietMoment();
+    // Only the eyelids differ, so light and shape are those of the open eyes.
+    if (!isCancelled()) add(SHUT_VIEW, { ...glance, color: upload(gl, shut, gl.RGBA) });
   } finally {
     loader.close();
   }

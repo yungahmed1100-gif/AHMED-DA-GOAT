@@ -1,5 +1,5 @@
 // Frame times, with real wheel and finger input on high-resolution screens. These run alone, so nothing else skews them.
-import { DESKTOP, PHONE, check, open, passFrames, settled, waitForHeadline, waitForLights, waitForPoses } from './harness.mjs';
+import { DESKTOP, PHONE, check, open, passFrames, settled, waitForGlance, waitForHeadline, waitForLights, waitForPoses } from './harness.mjs';
 
 const LAPTOP = { viewport: DESKTOP, deviceScaleFactor: 2 };
 const HANDSET = { ...PHONE, deviceScaleFactor: 3 };
@@ -49,7 +49,7 @@ export async function checkLoading() {
     await slowDown(page, rate);
     const started = await page.evaluate(() => performance.now());
     await waitForLights(page);
-    if (options === LAPTOP) await waitForPoses(page);
+    await (options === LAPTOP ? waitForPoses(page) : waitForGlance(page, 'front'));
     const tasks = (await page.evaluate(() => window.longTasks)).filter(([at]) => at > started);
     const longest = Math.max(0, ...tasks.map(([, duration]) => duration));
     check(`Nothing freezes while ${name} loads the figure`, longest <= limit, `longest ${longest} ms of ${limit}`);
@@ -101,6 +101,19 @@ export async function checkGliding() {
   });
   report('A gliding wheel stays smooth over the films', times);
   await context.close();
+}
+
+export async function checkGlancePacing() {
+  for (const [name, rate] of [['a phone', 1], ['a phone four times slower', SLOW_PROCESSOR]]) {
+    const { page, context } = await open(HANDSET);
+    await waitForLights(page);
+    await waitForGlance(page, 'front');
+    await slowDown(page, rate);
+    report(`The figure looks over the glasses smoothly on ${name}`, await during(page, async () => {
+      for (const moment of ['over', 'front']) await waitForGlance(page, moment);
+    }));
+    await context.close();
+  }
 }
 
 export async function checkHeadPacing() {

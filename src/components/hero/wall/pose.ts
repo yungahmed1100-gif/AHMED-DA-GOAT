@@ -19,6 +19,18 @@ const PITCHES = [-14, 0, 14];
 export const VIEWS: readonly Pose[] = YAWS.flatMap((yaw) => PITCHES.map((pitch) => ({ yaw, pitch })));
 export const FRONT = VIEWS.findIndex(({ yaw, pitch }) => yaw === 0 && pitch === 0);
 export const FACING_FRONT: Pose = { yaw: 0, pitch: 0 };
+/** The look over the glasses, for phones. Keep in step with tools/figure/lookover.py. */
+export const GLANCE: Pose = { yaw: 0, pitch: 22 };
+const GLANCE_STEPS = 3;
+/** Its views come after the grid: the steps on the way down, then the last one again with closed eyes. */
+export const GLANCE_VIEWS = Array.from({ length: GLANCE_STEPS }, (_, step) => ({
+  view: VIEWS.length + step,
+  pose: { yaw: 0, pitch: (GLANCE.pitch * (step + 1)) / GLANCE_STEPS },
+}));
+export const GLANCE_VIEW = VIEWS.length + GLANCE_STEPS - 1;
+export const SHUT_VIEW = GLANCE_VIEW + 1;
+export const VIEW_COUNT = SHUT_VIEW + 1;
+const DOWNWARD = [FRONT, ...GLANCE_VIEWS.map(({ view }) => view)];
 
 const MAX_YAW = 28;
 const MAX_PITCH = 14;
@@ -31,6 +43,8 @@ const HOLD_BACK_STEPS = 12;
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
 const eased = (value: number) => value * value * (3 - 2 * value);
+/** How much of the next view shows, part of the way there. */
+const mixAt = (way: number) => eased(clamp((way - 0.5) / MIX_BAND + 0.5, 0, 1));
 
 /**
  * The pose that looks at a point, given its distance from the face across and down the screen and how
@@ -81,7 +95,7 @@ function alongAxis(value: number, stops: readonly number[]): readonly (readonly 
   const held = clamp(value, stops[0], stops[stops.length - 1]);
   const upper = Math.max(stops.findIndex((stop) => stop >= held), 1);
   const way = (held - stops[upper - 1]) / (stops[upper] - stops[upper - 1]);
-  const mix = eased(clamp((way - 0.5) / MIX_BAND + 0.5, 0, 1));
+  const mix = mixAt(way);
   return [[stops[upper - 1], 1 - mix], [stops[upper], mix]];
 }
 
@@ -97,6 +111,19 @@ export function sharesFor({ yaw, pitch }: Pose, isLoaded: (view: number) => bool
   }
   const sum = [...totals.values()].reduce((total, weight) => total + weight, 0);
   return [...totals].map(([view, weight]) => ({ view, weight: weight / sum }));
+}
+
+/** The same on the way to the look over the glasses, where `blink` goes from open eyes, 0, to closed ones, 1. */
+export function glanceShares({ pitch }: Pose, blink: number): Share[] {
+  const way = clamp(pitch / GLANCE.pitch, 0, 1) * GLANCE_STEPS;
+  const step = Math.min(Math.floor(way), GLANCE_STEPS - 1);
+  const mix = mixAt(way - step);
+  return [
+    { view: DOWNWARD[step], weight: 1 - mix },
+    { view: DOWNWARD[step + 1], weight: mix },
+  ]
+    .flatMap((share) => (share.view === GLANCE_VIEW ? [{ ...share, weight: share.weight * (1 - blink) }, { view: SHUT_VIEW, weight: share.weight * blink }] : [share]))
+    .filter(({ weight }) => weight > 0);
 }
 
 function nearestLoaded({ yaw, pitch }: Pose, isLoaded: (view: number) => boolean): number {
