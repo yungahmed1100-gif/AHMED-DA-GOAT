@@ -3,6 +3,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { motion } from 'motion/react';
 import { CERTIFICATE_SIZE, profile, type Certificate, type Role } from '../../config/profile.config';
 import { STAGGER, enter } from '../../motion.tokens';
+import { LinkIcon, linkTarget } from '../LinkIcon';
 
 const ONCE = { once: true, margin: '0px 0px -12% 0px' } as const;
 const ROW = 'grid gap-x-10 gap-y-2 border-t border-deep/20 py-8 md:grid-cols-[180px_1fr]';
@@ -68,10 +69,10 @@ export function Profile() {
               <ul className="mt-3 flex flex-wrap gap-x-6">
                 {links.map(({ label, href }) => (
                   <li key={href}>
-                    <a href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 font-medium text-berry underline underline-offset-4">
+                    <a href={href} {...linkTarget(href)} className="inline-flex min-h-11 items-center gap-1 font-medium text-berry underline underline-offset-4">
                       {label}
-                      <span className="sr-only">, opens in a new tab</span>
-                      <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
+                      {href.startsWith('http') && <span className="sr-only">, opens in a new tab</span>}
+                      <LinkIcon href={href} />
                     </a>
                   </li>
                 ))}

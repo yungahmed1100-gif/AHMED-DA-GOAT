@@ -28,6 +28,9 @@ npm run verify -- --url http://localhost:5173           # same checks against th
 - **The headline is real text.** The `h1` is transparent and selectable. `glyphMask.ts` measures each character with a Range and the shader draws it in the same place, so font changes belong in CSS only.
 - **`canvas.dataset`** (`lights`, `figure`, `views`, `face`, `wallDraws`) tells `tools/verify.mjs` when the scene has settled. Keep it in step with the controller.
 
+- **Films of websites** are shot frame by frame by `tools/film.mjs`, from the list in `assets-source/projects/films.json`. Give a project `film: true` and add `<id>.mp4` and `<id>-poster.webp`.
+- **The project cards pile up.** `stack.ts` holds the numbers and the media query that decides whether cards pin; `.stack-item` in `index.css` does the pinning. The `li` carries the `id` because it does not stick, so links still land. `LightBars.tsx` is plain CSS and shares one texture, made by `tools/plaster.py`.
+
 ## Constraints
 
 - GLSL ES 1.0 indexes uniform arrays only by constants or loop indices. Pass fixture vectors into functions as arguments.
@@ -45,7 +48,7 @@ The figure is pre-rendered, because a quarter of a million hairs cannot run live
 
 `wall/pose.ts` decides where the head looks and which poses to mix. `wall/shape.ts` is the geometry: the neck, the pivot and the camera. It repeats `tools/figure/headpose.py` and the camera in `headturn.py`, so change them together. The front loads first; the rest load only with a mouse and without reduced motion.
 
-To rebuild, run `tools/figure/headturn.py` in Blender on the jacket `.blend` in `assets-source/me/model-v6/` (about an hour), then `tools/figure/pack.py`. The usage line is at the top of each.
+To rebuild, run `tools/figure/headturn.py` in Blender on the suit `.blend` in `assets-source/me/model-v7/` (about an hour), then `tools/figure/pack.py`. The usage line is at the top of each.
 
 ## Assets
 

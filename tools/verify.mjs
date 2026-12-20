@@ -1,6 +1,7 @@
 // Uses the built page like a visitor and checks what usually breaks.
 //   npm run build && npm run verify            checks dist/
 //   npm run verify -- --url http://localhost:5173
+//   npm run verify -- --only checkCards        runs a single check
 // Screenshots go to verify-output/.
 import { mkdirSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -18,7 +19,7 @@ const OUT = 'verify-output';
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 
-const { values } = parseArgs({ options: { url: { type: 'string' } } });
+const { values } = parseArgs({ options: { url: { type: 'string' }, only: { type: 'string' } } });
 const server = values.url ? null : await preview({ preview: { port: 4317 }, logLevel: 'error' });
 const url = values.url ?? server.resolvedUrls.local[0];
 mkdirSync(OUT, { recursive: true });
@@ -232,22 +233,17 @@ async function checkPhone() {
 }
 
 /** Hides the copy, then compares its colour with the wall pixels behind every line. */
-async function checkContrast(options) {
-  const { width, height } = options.viewport;
-  const { page, context } = await open(options);
-  await waitForLights(page);
-  const uplight = page.getByRole('switch', { name: /Uplight/ });
-  await uplight.click();
-  await waitForLights(page);
-  const blocks = await page.evaluate(() =>
-    [...document.querySelectorAll('.hero-copy p, .hero nav a, .hero form p:not([role=status])')].filter((element) => element.offsetParent).map((element) => {
+async function weakCopy(page, selector) {
+  const blocks = await page.evaluate((query) =>
+    [...document.querySelectorAll(query)].filter((element) => element.offsetParent).map((element) => {
       const range = document.createRange();
       range.selectNodeContents(element);
       return { text: element.textContent.slice(0, 20), color: getComputedStyle(element).color, lines: [...range.getClientRects()].map(({ x, y, width, height }) => ({ x, y, width, height })) };
-    }));
-  await page.addStyleTag({ content: '.hero-copy p, .hero nav a, .hero form p { color: transparent !important; transition: none !important }' });
+    }), selector);
+  const veil = await page.addStyleTag({ content: `:is(${selector}) { color: transparent !important; transition: none !important }` });
   const shot = (await page.screenshot()).toString('base64');
-  const weak = await page.evaluate(async ({ blocks, shot, minimum, maxShare }) => {
+  await veil.evaluate((element) => element.remove());
+  return page.evaluate(async ({ blocks, shot, minimum, maxShare }) => {
     const image = new Image();
     image.src = `data:image/png;base64,${shot}`;
     await image.decode();
@@ -271,6 +267,16 @@ async function checkContrast(options) {
       return { text, share: bad / total };
     }).filter(({ share }) => share > maxShare).map(({ text, share }) => `"${text}" ${Math.round(share * 100)}%`);
   }, { blocks, shot, minimum: MIN_CONTRAST, maxShare: MAX_WEAK_SHARE });
+}
+
+async function checkContrast(options) {
+  const { width, height } = options.viewport;
+  const { page, context } = await open(options);
+  await waitForLights(page);
+  const uplight = page.getByRole('switch', { name: /Uplight/ });
+  await uplight.click();
+  await waitForLights(page);
+  const weak = await weakCopy(page, '.hero-copy p, .hero nav a, .hero form p:not([role=status])');
   check(`Copy is readable with every light on at ${width}x${height}`, weak.length === 0, weak.join(', '));
   await context.close();
 }
@@ -299,12 +305,9 @@ async function checkWork() {
   const anchors = await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].map((link) => link.getAttribute('href')).filter((href) => !document.querySelector(href)));
   check('Every in-page link has a target', anchors.length === 0, anchors.join(', '));
   for (const [index, project] of (await page.locator('#work li').all()).entries()) {
-    await project.scrollIntoViewIfNeeded();
-    await project.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await page.waitForFunction((position) => {
-      const item = document.querySelectorAll('#work li')[position];
-      return getComputedStyle(item.querySelector('article')).opacity === '1' && [...item.querySelectorAll('img')].every((image) => image.complete && image.naturalWidth);
-    }, index);
+    await project.evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    await settled(page, index);
+    await page.waitForFunction((position) => [...document.querySelectorAll('#work li')[position].querySelectorAll('img')].every((image) => image.complete && image.naturalWidth), index);
     await page.screenshot({ path: `${OUT}/work-${index + 1}.png` });
   }
   await page.locator('#more').evaluate((element) => element.scrollIntoView({ behavior: 'instant' }));
@@ -312,11 +315,29 @@ async function checkWork() {
   const broken = await page.waitForFunction(() => [...document.images].every((image) => image.complete && image.naturalWidth), null, { timeout: 15000 }).then(() => false, () => true);
   check('Every project image loads', !broken);
 
-  await page.locator('video').evaluate((video) => video.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  const isPlaying = await page.waitForFunction(() => document.querySelector('video').currentTime > 0.1, null, { timeout: 20000 }).then(() => true, () => false);
-  await page.getByRole('button', { name: 'Pause the film' }).click();
-  const isPaused = await page.waitForFunction(() => document.querySelector('video').paused, null, { timeout: 5000 }).then(() => true, () => false);
-  check('The film plays in view and can be paused', isPlaying && isPaused, `plays ${isPlaying}, pauses ${isPaused}`);
+  const still = [];
+  for (const [index, project] of (await page.locator('#work li').all()).entries()) {
+    const film = project.locator('video');
+    if (!(await film.count())) continue;
+    await project.evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    await settled(page, index);
+    const id = await project.getAttribute('id');
+    const reaches = (state) => page.waitForFunction(([name, wanted]) => {
+      const video = document.querySelector(`#${name} video`);
+      return wanted === 'playing' ? video.currentTime > 0.1 && !video.paused : video.paused;
+    }, [id, state], { timeout: 20000 }).then(() => true, () => false);
+    const isPlaying = await reaches('playing');
+    const others = await page.evaluate((name) => [...document.querySelectorAll('video')].filter((video) => !video.paused && !video.closest(`#${name}`)).length, id);
+    await project.getByRole('button', { name: /^Pause the/ }).click();
+    if (!isPlaying || others || !(await reaches('paused'))) still.push(`${id} plays ${isPlaying}, others playing ${others}`);
+  }
+  check('Every film plays in view, alone, and can be paused', still.length === 0, still.join(' | '));
+  const logos = await page.evaluate(async () => {
+    const width = (query) => document.querySelector(query)?.getBoundingClientRect().width ?? 0;
+    const icons = await Promise.all([...document.querySelectorAll('link[rel$=icon]')].map(async ({ href }) => (await fetch(href)).headers.get('content-type')?.startsWith('image/')));
+    return { header: [...document.querySelectorAll('.hero header a[aria-label] svg')].filter((logo) => logo.getBoundingClientRect().width > 20).length, footer: width('#contact svg[role=img]') / window.innerWidth, icons };
+  });
+  check('Both logos show, and the tab has its icon', logos.header === 2 && logos.footer > 0.8 && logos.icons.length === 2 && logos.icons.every(Boolean), JSON.stringify(logos));
   await page.locator('#more').evaluate((element) => element.scrollIntoView({ behavior: 'instant' }));
   await passFrames(page, 3);
   await page.screenshot({ path: `${OUT}/more.png` });
@@ -337,15 +358,13 @@ async function checkProfile() {
   });
   check('Both certificates show undistorted', badges === 2, `${badges}`);
   const checks = await section.getByRole('link', { name: /^Verify/ }).evaluateAll((links) => links.map((link) => link.href));
+  const direct = await page.locator('a[href^="tel:"], a[href^="mailto:"]').evaluateAll((links) => links.map((link) => [link.getAttribute('href').replace(/^\w+:/, ''), link.textContent.replace(/\s/g, '')]));
+  check('The phone number and email shown are the ones they open', direct.length === 4 && direct.every(([address, shown]) => shown.endsWith(address)), direct.join(' | '));
   check('Each certificate links to its proof', checks.length === 2 && checks.every((href) => href.startsWith('https://academy.claude.com/verify/')));
   await context.close();
 }
 
-/** Frame times while the figure follows the mouse. Runs alone, so nothing else skews it. */
-async function checkFramePacing() {
-  const { page, context } = await open({ viewport: DESKTOP });
-  await waitForLights(page);
-  await waitForPoses(page);
+async function recordFrames(page) {
   await page.evaluate(() => {
     window.frameTimes = [];
     let previous = performance.now();
@@ -356,10 +375,133 @@ async function checkFramePacing() {
     };
     requestAnimationFrame(record);
   });
-  for (const [x, y] of [[200, 200], [1300, 800], [500, 700], [1000, 100]]) await page.mouse.move(x, y, { steps: 30 });
+}
+
+async function reportFrames(page, name) {
   const times = await page.evaluate(() => [...window.frameTimes].sort((one, other) => one - other));
   const slow = times.filter((time) => time > SLOW_FRAME_MS).length;
-  check('The head follows the mouse smoothly', slow / times.length <= MAX_SLOW_SHARE, `median ${times[Math.floor(times.length / 2)].toFixed(1)} ms, ${slow} slow of ${times.length}`);
+  check(name, slow / times.length <= MAX_SLOW_SHARE, `median ${times[Math.floor(times.length / 2)].toFixed(1)} ms, ${slow} slow of ${times.length}`);
+}
+
+/** Waits until a project card has landed and both its bars burn steadily. */
+const settled = (page, index) =>
+  page.waitForFunction((position) => {
+    const item = document.querySelectorAll('#work li')[position];
+    const top = item.querySelector('article').getBoundingClientRect().top;
+    const copyShift = getComputedStyle(item.querySelector('.project-copy')).transform;
+    const bars = [...item.querySelectorAll('[data-lit]')];
+    return Math.abs(top) < 2 && (copyShift === 'none' || Math.abs(new DOMMatrix(copyShift).f) < 0.5) && bars.length === 2 && bars.every((bar) => getComputedStyle(bar).opacity === '1' && getComputedStyle(bar.parentElement).opacity > 0.99);
+  }, index, { timeout: 15000 });
+
+async function checkStack() {
+  const { page, context } = await open({ viewport: DESKTOP });
+  const state = () => page.evaluate(() => [...document.querySelectorAll('#work li')].slice(0, 2).map((item) => {
+    const card = item.querySelector('article');
+    const box = card.getBoundingClientRect();
+    return { top: box.top, width: box.width, shade: Number(getComputedStyle(card.lastElementChild).opacity) };
+  }));
+  const scrollTo = (screens) => page.evaluate((count) => {
+    const start = document.querySelector('#work li').getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: start + count * window.innerHeight, behavior: 'instant' });
+  }, screens);
+  await scrollTo(0);
+  await settled(page, 0);
+  await scrollTo(0.35);
+  await passFrames(page, 60);
+  const [held, waiting] = await state();
+  check('A project card holds still', Math.abs(held.top) < 1 && held.width === 1440 && held.shade === 0 && waiting.top >= 900, `top ${held.top}, next at ${waiting.top}`);
+  await scrollTo(0.95);
+  await passFrames(page, 90);
+  await page.screenshot({ path: `${OUT}/stack-middle.png` });
+  const [sinking, rising] = await state();
+  check('The next card slides over it while it sinks back', sinking.width < 1410 && sinking.shade > 0.2 && rising.top > 300 && rising.top < 600 && rising.width === 1440, `width ${sinking.width.toFixed(0)}, shade ${sinking.shade.toFixed(2)}, next at ${rising.top.toFixed(0)}`);
+
+  const landsOnTower = async () => {
+    await page.waitForFunction(() => Math.abs(document.querySelector('#parametric-tower').getBoundingClientRect().top) < 2, null, { timeout: 8000 });
+    return settled(page, 1).then(() => true, () => false);
+  };
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.getByRole('link', { name: 'Watch the tower film' }).click();
+  const fromAbove = await landsOnTower();
+  await page.locator('#contact').evaluate((element) => element.scrollIntoView({ behavior: 'instant' }));
+  await page.evaluate(() => { window.location.hash = ''; window.location.hash = '#parametric-tower'; });
+  const fromBelow = await landsOnTower();
+  check('The film link lands on the film, from above and from below', fromAbove && fromBelow, `${fromAbove}, ${fromBelow}`);
+
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await page.locator('#bznsflow a').focus();
+  const isBack = await settled(page, 0).then(() => true, () => false);
+  check('Keyboard: a link on a covered card comes back into view', isBack);
+  await context.close();
+}
+
+/** Every card on common screens: it fits, its bars keep clear of the copy, and the copy is readable between them. */
+async function checkCards() {
+  const faults = [];
+  for (const options of [{ viewport: { width: 375, height: 667 } }, PHONE, { viewport: { width: 768, height: 1024 } }, { viewport: { width: 1024, height: 768 } }, { viewport: { width: 1280, height: 720 } }, { viewport: { width: 1920, height: 1080 } }]) {
+    const { width, height } = options.viewport;
+    const { page, context } = await open({ ...options, deviceScaleFactor: 1 });
+    const count = await page.locator('#work li').count();
+    for (let index = 0; index < count; index += 1) {
+      await page.locator('#work li').nth(index).evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
+      await settled(page, index);
+      const found = await page.evaluate((position) => {
+        const item = document.querySelectorAll('#work li')[position];
+        const box = (element) => element.getBoundingClientRect();
+        const copy = box(item.querySelector('.project-copy'));
+        const layers = [...item.querySelectorAll('.project-copy, .project-scene img, .project-scene video, .light-bar')].map(box);
+        const isCut = layers.some(({ top, bottom, left, right }) => top < 0 || bottom > window.innerHeight || left < -1 || right > window.innerWidth + 1);
+        const isCrossed = [...item.querySelectorAll('.light-bar')].map(box).some((bar) => bar.left < copy.right && bar.right > copy.left && bar.top < copy.bottom && bar.bottom > copy.top);
+        item.dataset.checked = 'now';
+        return [isCut && 'cut off', isCrossed && 'bar over copy'].filter(Boolean);
+      }, index);
+      const weak = await weakCopy(page, '[data-checked=now] :is(p, h3, .project-copy a)');
+      await page.evaluate(() => { document.querySelector('[data-checked=now]').dataset.checked = 'done'; });
+      [...found, ...weak].forEach((fault) => faults.push(`${width}x${height} card ${index + 1}: ${fault}`));
+    }
+    await page.screenshot({ path: `${OUT}/card-${width}.png` });
+    await context.close();
+  }
+  check('Every card fits its screen, with readable copy and clear of the bars', faults.length === 0, faults.join(', '));
+}
+
+async function checkLooseCards() {
+  for (const [name, options] of [['reduced motion', { viewport: DESKTOP, reducedMotion: 'reduce' }], ['a phone on its side', { viewport: { width: 844, height: 390 } }]]) {
+    const { page, context } = await open(options);
+    const cards = await page.locator('#work article').evaluateAll((all) => all.map((card) => ({ position: getComputedStyle(card).position, gap: card.getBoundingClientRect().bottom - (card.parentElement.nextElementSibling?.getBoundingClientRect().top ?? card.getBoundingClientRect().bottom) })));
+    await page.locator('#madrasaty').evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    const isLit = await page.waitForFunction(() => [...document.querySelectorAll('#madrasaty [data-lit]')].every((bar) => getComputedStyle(bar).opacity === '1') && [...document.querySelectorAll('#madrasaty img')].every((image) => image.complete && image.naturalWidth), null, { timeout: 5000 }).then(() => true, () => false);
+    await page.screenshot({ path: `${OUT}/loose-${options.viewport.width}.png` });
+    const narrowest = await page.locator('#work .project-scene').evaluateAll((scenes) => Math.min(...scenes.map((scene) => scene.offsetWidth / window.innerWidth)));
+    check(`With ${name} the cards simply follow each other, bars on`, isLit && narrowest > 0.45 && cards.every(({ position, gap }) => position !== 'sticky' && Math.abs(gap) < 1), `narrowest picture ${Math.round(narrowest * 100)}% of the screen`);
+    await context.close();
+  }
+}
+
+/** Frame times while the wheel runs through the whole pile. Runs alone, like the other timing check. */
+async function checkStackPacing() {
+  const { page, context } = await open({ viewport: DESKTOP });
+  await waitForLights(page);
+  await waitForPoses(page);
+  await page.locator('#work li').first().evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await settled(page, 0);
+  await page.mouse.move(700, 450);
+  await recordFrames(page);
+  const bottom = () => page.evaluate(() => document.querySelector('#more').getBoundingClientRect().top);
+  for (let turn = 0; turn < 200 && (await bottom()) > 0; turn += 1) await page.mouse.wheel(0, 90);
+  await reportFrames(page, 'The whole pile scrolls smoothly');
+  await context.close();
+}
+
+/** Frame times while the figure follows the mouse. Runs alone, so nothing else skews it. */
+async function checkFramePacing() {
+  const { page, context } = await open({ viewport: DESKTOP });
+  await waitForLights(page);
+  await waitForPoses(page);
+  await recordFrames(page);
+  for (const [x, y] of [[200, 200], [1300, 800], [500, 700], [1000, 100]]) await page.mouse.move(x, y, { steps: 30 });
+  await reportFrames(page, 'The head follows the mouse smoothly');
   await context.close();
 }
 
@@ -373,17 +515,19 @@ async function run(task, name = task.name) {
 
 try {
   const queue = [
-    checkLights, checkHead, checkWork, checkProfile, checkKeyboard, checkReducedMotion, checkWithoutWebGL, checkPhone, checkWidths,
+    checkLights, checkHead, checkWork, checkStack, checkCards, checkLooseCards, checkProfile, checkKeyboard, checkReducedMotion, checkWithoutWebGL, checkPhone, checkWidths,
     ...[[1024, 768], [1280, 720], [1440, 900], [1920, 1080]].map(([width, height]) => () => checkContrast({ viewport: { width, height } })),
     () => checkContrast({ ...PHONE, deviceScaleFactor: 1 }),
   ];
+  const isWanted = ({ name }) => !values.only || name === values.only;
+  queue.splice(0, queue.length, ...queue.filter(isWanted));
   await Promise.all(Array.from({ length: PARALLEL }, async () => {
     while (queue.length) {
       const task = queue.shift();
       await run(task, task.name || 'checkContrast');
     }
   }));
-  await run(checkFramePacing);
+  for (const timing of [checkFramePacing, checkStackPacing].filter(isWanted)) await run(timing);
   check('No errors in the console', problems.length === 0, problems.join(' | '));
 } finally {
   await browser.close();

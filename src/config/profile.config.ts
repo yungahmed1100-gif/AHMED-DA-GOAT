@@ -47,10 +47,13 @@ export const profile: Profile = {
   role: 'AI engineer and founder of BznsFlow',
   location: 'Muscat, Oman',
   summary:
-    'I build custom AI systems for sales, operations and customer support, including WhatsApp assistants used by businesses in Oman and Bahrain. I take each project from architecture to production.',
+    'I build AI systems for sales, operations and customer support, from architecture to production. My WhatsApp assistants work for businesses in Oman and Bahrain.',
   links: [
-    { label: 'LinkedIn', href: 'https://www.linkedin.com/in/ahmeddarwish-723822230' },
+    { label: 'ahmed@bznsflowai.com', href: 'mailto:ahmed@bznsflowai.com' },
+    { label: '+968 7113 4025', href: 'tel:+96871134025' },
     { label: 'bznsflowai.com', href: 'https://www.bznsflowai.com/en' },
+    { label: 'LinkedIn', href: 'https://www.linkedin.com/in/ahmed-darwish-723822230' },
+    { label: 'Instagram', href: 'https://www.instagram.com/yungahmed21/' },
     { label: 'GitHub', href: 'https://github.com/yungahmed1100-gif' },
   ],
   experience: [

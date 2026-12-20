@@ -16,3 +16,12 @@ export const SPRING_PANEL = { type: 'spring', stiffness: 260, damping: 32 } as c
 
 /** A small bounce. For tiny confirmations such as check marks. */
 export const SPRING_POP = { type: 'spring', stiffness: 300, damping: 20 } as const;
+
+/** Follows the scroll closely, and irons out the steps of a mouse wheel. */
+export const SPRING_SCROLL = { stiffness: 210, damping: 34, mass: 0.5 } as const;
+
+/** A tube switching on: two short dips, then steady. Calmer than the hero, because it happens on every project. */
+export const STRIKE = { duration: 1.1, times: [0, 0.1, 0.2, 0.32, 0.46, 0.6, 1], levels: [0, 0.8, 0.2, 0.9, 0.45, 0.9, 1] } as const;
+
+/** Seconds the second bar waits for the first. */
+export const SECOND_BAR_DELAY = 0.22;

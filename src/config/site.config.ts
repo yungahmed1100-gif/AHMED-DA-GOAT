@@ -18,7 +18,7 @@ interface LinkName {
 }
 
 export const siteConfig: SiteConfig = {
-  brand: { name: 'Ahmed', href: '#top' },
+  brand: { name: 'Ahmed Darwish', href: '#top' },
   nav: [
     { label: 'Selected work', href: '#work' },
     { label: 'Tower film', href: '#parametric-tower' },
@@ -27,23 +27,25 @@ export const siteConfig: SiteConfig = {
   ],
   cta: { label: 'Get in touch', href: '#contact' },
   hero: {
-    // The no-break space keeps "Hi, I'm" on one line.
-    headline: 'Hi,\u00a0I’m Ahmed.',
-    description: 'I’m an AI engineer and the founder of BznsFlow. I build AI systems, web platforms and 3D films. Move the lights around, then come and see the work.',
+    headline: 'It’s AHMED.',
+    description: 'AI engineer and founder of BznsFlow. I build AI systems, web platforms and 3D films. The lights are yours to move.',
     primary: { label: 'See the work', href: '#work' },
     secondary: { label: 'Watch the tower film', href: '#parametric-tower' },
   },
   work: {
     title: 'Selected work',
-    description: 'Seven projects to start with: products, 3D and brand sites.',
+    description: 'Ten projects. Products, 3D and brand sites.',
     moreTitle: 'More work',
   },
   contact: {
-    title: 'Have something to build?',
-    description: 'Tell me what it is and who it is for.',
+    title: 'Building something?',
+    description: 'Tell me what, and for whom.',
     actions: [
-      { label: 'Message me on LinkedIn', href: 'https://www.linkedin.com/in/ahmeddarwish-723822230' },
-      { label: 'Find me on GitHub', href: 'https://github.com/yungahmed1100-gif' },
+      { label: 'Email ahmed@bznsflowai.com', href: 'mailto:ahmed@bznsflowai.com' },
+      { label: 'Call +968 7113 4025', href: 'tel:+96871134025' },
+      { label: 'LinkedIn', href: 'https://www.linkedin.com/in/ahmed-darwish-723822230' },
+      { label: 'Instagram', href: 'https://www.instagram.com/yungahmed21/' },
+      { label: 'GitHub', href: 'https://github.com/yungahmed1100-gif' },
     ],
   },
 };

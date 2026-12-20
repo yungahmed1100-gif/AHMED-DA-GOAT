@@ -12,7 +12,7 @@ SAMPLES = int(rest[0]) if rest else 22
 POSES = [tuple(map(float, pose.split(':'))) for pose in rest[1].split(',')] if len(rest) > 1 and rest[1] else sorted(((yaw, pitch) for yaw in YAWS for pitch in PITCHES), key=lambda pose: abs(pose[0]) + abs(pose[1]))
 WIDTH = int(rest[2]) if len(rest) > 2 else 1280
 HEIGHT = round(WIDTH * 1096 / 1280)
-BOX = (0.35, 1.47)          # lowest and highest point shown
+BOX = (0.20, 1.47)          # lowest and highest point shown
 DISTANCE, EYE = 3.0, 0.95
 POWER = 90
 EYE_LEAD = 0.35

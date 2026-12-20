@@ -10,7 +10,7 @@ export const GRID_ROWS = 125;
 export const VALUES_PER_POINT = 6;
 
 export const PIVOT = [0, 0.1, 0.7] as const;
-export const CAMERA = { y: -3.02, z: 0.95, distance: 3, middle: 0.91, tall: 1.12, aspect: 1280 / 1096 } as const;
+export const CAMERA = { y: -3.02, z: 0.95, distance: 3, middle: 0.835, tall: 1.27, aspect: 1280 / 1096 } as const;
 const NECK = [0.5, 0.76] as const;
 const TILT = 0.45;
 const DEPTH = [2.3, 3.7] as const;

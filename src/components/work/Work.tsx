@@ -1,55 +1,27 @@
-import { ArrowUpRight } from 'lucide-react';
-import { motion } from 'motion/react';
-import { featuredProjects, moreProjects, type Project } from '../../config/projects.config';
+import { featuredProjects, moreProjects } from '../../config/projects.config';
 import { siteConfig } from '../../config/site.config';
-import { enter } from '../../motion.tokens';
-import { ProjectScene } from './ProjectScene';
-
-const ONCE = { once: true, margin: '0px 0px -15% 0px' } as const;
-
-function VisitLink({ project, className }: { project: Project; className: string }) {
-  if (!project.url) return null;
-  return (
-    <a href={project.url} target="_blank" rel="noreferrer" className={`inline-flex min-h-11 items-center gap-1.5 font-medium underline underline-offset-4 ${className}`}>
-      Visit <span className="sr-only">{project.name}, opens in a new tab</span>
-      <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
-    </a>
-  );
-}
+import { Wordmark } from '../brand/Logo';
+import { LinkIcon, linkTarget } from '../LinkIcon';
+import { ProjectCard } from './ProjectCard';
+import { STACK_QUERY } from './stack';
+import { useMediaQuery } from './useMediaQuery';
+import { VisitLink } from './VisitLink';
 
 export function FeaturedWork() {
   const { title, description } = siteConfig.work;
+  const isStacked = useMediaQuery(STACK_QUERY);
   return (
-    <section id="work" aria-labelledby="work-title" className="overflow-x-clip bg-ice px-5 py-24 text-deep min-[860px]:px-10 min-[860px]:py-36">
-      <header className="mx-auto max-w-[1360px]">
-        <h2 id="work-title" className="font-sign text-[clamp(56px,10vw,160px)] leading-[0.92] font-bold text-berry">{title}</h2>
-        <p className="mt-6 max-w-[34em] text-lg leading-relaxed">{description}</p>
+    <section id="work" aria-labelledby="work-title">
+      <header className="bg-ice px-5 py-24 text-deep min-[860px]:px-10 min-[860px]:py-36">
+        <div className="mx-auto max-w-[1360px]">
+          <h2 id="work-title" className="font-sign text-[clamp(56px,10vw,160px)] leading-[0.92] font-bold text-berry">{title}</h2>
+          <p className="mt-6 max-w-[34em] text-lg leading-relaxed">{description}</p>
+        </div>
       </header>
-      <ol className="mx-auto mt-20 flex max-w-[1360px] flex-col gap-28 min-[860px]:mt-28 min-[860px]:gap-44">
-        {featuredProjects.map((project, index) => {
-          const isMirrored = index % 2 === 1;
-          return (
-            <li key={project.id} id={project.id} className="scroll-mt-20">
-              <motion.article
-                initial={{ opacity: 0, y: 48 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={ONCE}
-                transition={enter()}
-                className={`grid items-center gap-14 lg:gap-20 ${isMirrored ? 'lg:grid-cols-[1fr_2fr]' : 'lg:grid-cols-[2fr_1fr]'}`}
-              >
-                <div className={isMirrored ? 'lg:order-2' : ''}>
-                  <ProjectScene project={project} isMirrored={isMirrored} />
-                </div>
-                <div>
-                  <p className="text-[15px]">{project.kind}</p>
-                  <h3 className="mt-2 font-sign text-[clamp(36px,4.4vw,64px)] leading-none font-bold text-berry">{project.name}</h3>
-                  <p className="mt-5 max-w-[34em] text-[17px] leading-relaxed text-pretty">{project.description}</p>
-                  <VisitLink project={project} className="mt-4 text-berry" />
-                </div>
-              </motion.article>
-            </li>
-          );
-        })}
+      <ol className="overflow-x-clip bg-black">
+        {featuredProjects.map((project, index) => (
+          <ProjectCard key={project.id} project={project} index={index} isLast={index === featuredProjects.length - 1} isStacked={isStacked} />
+        ))}
       </ol>
     </section>
   );
@@ -88,18 +60,19 @@ export function MoreWork() {
 export function Contact() {
   const { title, description, actions } = siteConfig.contact;
   return (
-    <footer id="contact" className="bg-wall px-5 py-28 text-chalk min-[860px]:px-10 min-[860px]:py-40">
+    <footer id="contact" className="bg-wall px-5 pt-28 pb-10 text-chalk min-[860px]:px-10 min-[860px]:pt-40 min-[860px]:pb-14">
       <div className="mx-auto max-w-[1360px]">
         <h2 className="max-w-[12ch] font-sign text-[clamp(48px,8vw,128px)] leading-[0.94] font-bold">{title}</h2>
         <p className="mt-6 text-lg text-mist">{description}</p>
         <div className="mt-8 flex flex-wrap gap-3">
           {actions.map(({ label, href }, index) => (
-            <a key={href} href={href} target="_blank" rel="noreferrer" className={`inline-flex min-h-12 items-center gap-2 rounded-full px-6 font-medium transition-colors ${index === 0 ? 'bg-ice text-wall hover:bg-chalk' : 'ring-1 ring-chalk/35 hover:bg-chalk/10'}`}>
+            <a key={href} href={href} {...linkTarget(href)} className={`inline-flex min-h-12 items-center gap-2 rounded-full px-6 font-medium transition-colors ${index === 0 ? 'bg-ice text-wall hover:bg-chalk' : 'ring-1 ring-chalk/35 hover:bg-chalk/10'}`}>
               {label}
-              <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
+              <LinkIcon href={href} />
             </a>
           ))}
         </div>
+        <Wordmark label={siteConfig.brand.name} className="mt-28 h-auto w-full text-ice min-[860px]:mt-40" />
       </div>
     </footer>
   );

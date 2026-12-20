@@ -187,6 +187,120 @@ body {
   perspective: 1400px;
 }
 
+/* Cards that pin and pile up. The item is the card (100), the hold (40, see HOLD in stack.ts) and the
+   time the next card needs to cover it (100). The item itself does not stick, so links to it keep working. */
+.stack-item {
+  position: relative;
+  height: 240lvh;
+  margin-bottom: -100lvh;
+}
+
+.stack-item-last {
+  height: 100lvh;
+  margin-bottom: 0;
+}
+
+.stack-card {
+  position: sticky;
+  top: 0;
+  height: 100lvh;
+  transform-origin: 50% 30%;
+  box-shadow: 0 -24px 60px rgb(0 0 0 / 0.55);
+}
+
+.project-card {
+  --gutter: clamp(18px, 3.4vw, 54px);
+}
+
+.project-card:not(.stack-card) {
+  position: relative;
+}
+
+/* Bare plaster, barely lit. The bars light the same texture from both sides. */
+.project-card::before {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  content: '';
+  opacity: 0.07;
+  background: var(--color-mist);
+  mask: url('/work/plaster.webp') 0 0 / 420px;
+}
+
+/* Room for a bar on each side. */
+.project-stage {
+  width: 100%;
+  max-width: 860px;
+  padding-inline: var(--gutter);
+  justify-self: center;
+}
+
+/* On a pinned card the scene is never so large that the copy drops off the screen. */
+.stack-card .project-stage {
+  max-width: calc((100svh - 420px) * 1.6 + 2 * var(--gutter));
+}
+
+@media (min-width: 1024px) {
+  .stack-card .project-stage {
+    max-width: calc((100svh - 200px) * 1.6 + 2 * var(--gutter));
+  }
+}
+
+.light-bar {
+  position: absolute;
+  z-index: -1;
+  top: -7%;
+  bottom: -7%;
+  width: clamp(3px, 0.35vw, 5px);
+}
+
+.light-bar[data-side='left'] {
+  left: calc(var(--gutter) * 0.3);
+  rotate: 2.5deg;
+}
+
+.light-bar[data-side='right'] {
+  right: calc(var(--gutter) * 0.3);
+  rotate: -2.5deg;
+}
+
+/* The tube when it is off. */
+.light-bar::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  border-radius: 9px;
+  background: rgb(169 186 198 / 0.22);
+}
+
+.light-tube {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow:
+    0 0 5px 1px var(--light),
+    0 0 22px 5px color-mix(in srgb, var(--light) 65%, transparent),
+    0 0 70px 14px color-mix(in srgb, var(--light) 30%, transparent);
+}
+
+.light-pool {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(62vw, 900px);
+  height: 190%;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, var(--pool), color-mix(in srgb, var(--pool) 42%, transparent) 34%, color-mix(in srgb, var(--pool) 12%, transparent) 66%, transparent);
+  opacity: 0.78;
+  mask: url('/work/plaster.webp') 0 0 / 420px;
+}
+
+/* The texture is lit from the left, so light from the right bar needs it turned round. */
+.light-bar[data-side='right'] .light-pool {
+  scale: -1 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

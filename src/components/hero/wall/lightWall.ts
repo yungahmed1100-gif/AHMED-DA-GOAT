@@ -43,12 +43,12 @@ interface Drag {
 const GRAB_RADIUS = 18;
 const END_SHARE = 0.08;
 const FIGURE_ASPECT = FIGURE_WIDTH / FIGURE_HEIGHT;
-const MAX_FIGURE_SHARE = 0.82;
+const MAX_FIGURE_SHARE = 0.9;
 /** Half the width the head needs when it turns, as a share of the figure. A shoulder may pass behind the panel, the head may not. */
-const HEAD_HALF = 0.235;
+const HEAD_HALF = 0.207;
 const HEAD_GAP = 12;
 /** Height of the eyes in the picture of the figure, as a share of it. */
-const EYE_LINE = 0.43;
+const EYE_LINE = 0.376;
 /** How far in front of the figure the cursor seems to be, in heights of the figure. Less makes the head turn further. */
 const CURSOR_DISTANCE = 0.75;
 const TURN_EASE_MS = 105;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MotionConfig, motion, useReducedMotion } from 'motion/react';
 import { siteConfig } from '../../config/site.config';
 import { STAGGER, enter } from '../../motion.tokens';
+import { Monogram, Wordmark } from '../brand/Logo';
 import { FixturePanel } from './FixturePanel';
 import { FIGURE_HEIGHT, FIGURE_WIDTH, figureColorSrc } from './wall/figure';
 import { createLightWall, type LightWall } from './wall/lightWall';
@@ -55,12 +56,9 @@ export function Hero() {
         )}
 
         <header ref={headerRef} className="pointer-events-none relative z-10 flex items-center justify-between gap-6 px-5 py-4 min-[860px]:px-10 min-[860px]:py-5">
-          <a href={brand.href} className="pointer-events-auto flex min-h-11 items-center gap-2.5 font-sign text-xl">
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6">
-              <path d="M3 5h18" stroke="var(--color-chalk)" strokeWidth="2.5" strokeLinecap="round" />
-              <path d="M5 8h14l3 13H2z" fill="var(--color-ice)" opacity="0.35" />
-            </svg>
-            {brand.name}
+          <a href={brand.href} aria-label={brand.name} className="pointer-events-auto flex min-h-11 items-center gap-3">
+            <Monogram className="h-8 w-auto text-ice" />
+            <Wordmark className="h-[22px] w-auto" />
           </a>
           <nav aria-label="Main" className="pointer-events-auto hidden gap-8 text-[15px] text-mist min-[860px]:flex">
             {nav.map(({ label, href }) => (
