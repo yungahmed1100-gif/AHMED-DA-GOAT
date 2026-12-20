@@ -2,6 +2,7 @@ import { createDragging } from './dragging';
 import { FIGURE_HEIGHT, FIGURE_WIDTH, loadFigure } from './figure';
 import { FIXTURES, defaultPlacements, nearestOnBar, toSegment, type Placement } from './fixtures';
 import { createHeadline } from './headline';
+import { createPace } from './pace';
 import { eyesOf, placeFigure, type FigurePlace } from './placement';
 import { FACING_FRONT, advance, poseGap, poseTowards, reachable, type Pose } from './pose';
 import { isChanging, powerAtStart, readLights, settled, switched, type Power } from './power';
@@ -49,6 +50,7 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
   const { canvas, section, header, heading, copy, panel } = elements;
   const renderer = createRenderer(canvas);
   const headline = createHeadline({ heading, section, isMotionReduced });
+  const pace = createPace();
 
   let bounds = { width: 1, height: 1 };
   let placements: readonly Placement[] = [];
@@ -62,6 +64,7 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
   let wantedLook: Pose = FACING_FRONT;
   let isViewLoaded = (_view: number) => false;
   let isWallDirty = true;
+  let areLettersDirty = false;
   let isFigureDirty = true;
   let isVisible = true;
   let isCovered = false;
@@ -138,7 +141,7 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
     previousFrame = now;
     if (!dragging.isActive() && headline.advance(elapsed)) {
       renderer.setLetters(headline.draw());
-      isWallDirty = true;
+      areLettersDirty = true;
     }
     const time = seconds();
     if (power.some(isChanging)) isWallDirty = true;
@@ -148,12 +151,14 @@ export function createLightWall(elements: Elements, { isMotionReduced, figureBas
 
     const lights = readLights(power, placements, dimmer, time);
     const pose = hasFigure && place ? { ...place, look: motion.look } : null;
-    if (isWallDirty) {
-      renderer.drawWall(lights, pose);
+    if (renderer.setDetail(pace.next(elapsed, isWallDirty || areLettersDirty || isFigureDirty))) isWallDirty = true;
+    if (isWallDirty || areLettersDirty) {
+      renderer.drawWall(lights, pose, !isWallDirty);
       wallDraws += 1;
     }
     if (pose && (isWallDirty || isFigureDirty)) renderer.drawFigure(lights, pose);
     isWallDirty = false;
+    areLettersDirty = false;
     isFigureDirty = false;
     renderer.present(lights, isMotionReduced ? null : time);
     Object.assign(canvas.dataset, { headline: headline.state(), lights: isBusy ? 'changing' : 'steady', wallDraws: String(wallDraws) });

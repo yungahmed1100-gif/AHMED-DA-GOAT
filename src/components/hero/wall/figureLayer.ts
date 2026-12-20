@@ -6,7 +6,8 @@ import type { FigurePose, Lights, Rect } from './scene';
 import { FIGURE_DEPTH_FRAGMENT, FIGURE_FRAGMENT, FIGURE_VERTEX } from './shaders/figure';
 import { VALUES_PER_POINT } from './shape';
 
-const PIXEL_BUDGET = 2_600_000;
+const PIXEL_BUDGET = 4_200_000;
+/** On ordinary screens the figure is drawn larger than it shows, which keeps its edges clean. */
 const SUPERSAMPLE = 1.5;
 const BAR_REACH = 250;
 

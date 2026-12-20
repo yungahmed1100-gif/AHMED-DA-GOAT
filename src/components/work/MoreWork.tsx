@@ -5,10 +5,10 @@ import { VisitLink } from './VisitLink';
 
 export function MoreWork() {
   return (
-    <section id="more" aria-labelledby="more-title" className="sheet sheet-lap bg-berry px-5 pt-24 pb-32 text-chalk min-[860px]:px-10 min-[860px]:pt-32 min-[860px]:pb-44">
-      <div className="mx-auto max-w-[1360px]">
+    <section id="more" aria-labelledby="more-title" className="sheet sheet-lap sheet-pad bg-berry text-chalk">
+      <div className="measure">
         <RevealTitle id="more-title" className="title-2 text-ice">{siteConfig.work.moreTitle}</RevealTitle>
-        <ul className="mt-14 min-[860px]:mt-20">
+        <ul className="mt-10 min-[860px]:mt-20">
           {moreProjects.map((project) => (
             <Reveal as="li" key={project.id} className="work-row grid grid-cols-[112px_1fr] items-center gap-x-5 gap-y-1 border-t border-ice/35 py-5 sm:grid-cols-[200px_1fr] sm:gap-x-8 lg:grid-cols-[240px_1.1fr_1.6fr_88px]">
               <span className="row-span-3 overflow-hidden rounded-md lg:row-span-1">

@@ -32,23 +32,66 @@ export interface Segment {
   aim: Vec3;
 }
 
+/** Seconds between two flashes of a starting tube. */
+export const BEAT = 0.37;
+
 export const FIXTURES: readonly FixtureSpec[] = [
-  { id: 'washer', label: 'Wall washer', colorName: 'Icy blue', color: [0.34, 0.76, 1], css: '#b3e6fb', power: 620, standoff: 66, side: 1, isOnByDefault: true, strikeDelay: 0.55 },
-  { id: 'grazer', label: 'Grazer', colorName: 'Berry red', color: [1, 0.03, 0.045], css: '#ff5a68', power: 980, standoff: 62, side: 1, isOnByDefault: true, strikeDelay: 0.93 },
+  { id: 'washer', label: 'Wall washer', colorName: 'Icy blue', color: [0.34, 0.76, 1], css: '#b3e6fb', power: 620, standoff: 66, side: 1, isOnByDefault: true, strikeDelay: 0.15 },
+  { id: 'grazer', label: 'Grazer', colorName: 'Berry red', color: [1, 0.03, 0.045], css: '#ff5a68', power: 980, standoff: 62, side: 1, isOnByDefault: true, strikeDelay: 0.15 + BEAT },
   { id: 'uplight', label: 'Uplight', colorName: 'Daylight', color: [0.9, 0.94, 1], css: '#f2f7fa', power: 300, standoff: 70, side: -1, isOnByDefault: false, strikeDelay: 0 },
 ];
 
-/** Seconds and level. A striking tube jumps between these, it never fades. */
-const STRIKE: readonly (readonly [number, number])[] = [
-  [0, 0], [0.05, 1], [0.09, 0], [0.2, 0.75], [0.24, 0.06], [0.4, 1], [0.45, 0.3], [0.58, 0.92], [0.66, 0.7], [0.8, 1],
-];
-export const STRIKE_SECONDS = 0.8;
+/**
+ * How a cold tube starts. It flashes a few times, each time a little stronger and further in from its ends,
+ * then the gas catches, dips once and warms up. The flashes are BEAT apart and the second tube starts one BEAT
+ * later, so both flash together: never more than three times in a second, which is the limit for people with
+ * photosensitive epilepsy.
+ */
+const FLASHES = [
+  { at: 0.06, level: 0.5, spread: 0.2 },
+  { at: 0.06 + BEAT, level: 0.72, spread: 0.42 },
+  { at: 0.06 + BEAT * 2, level: 0.88, spread: 0.7 },
+] as const;
+const FLASH_SECONDS = 0.05;
+const AFTERGLOW_SECONDS = 0.045;
+const CATCH_AT = 0.06 + BEAT * 3;
+const CATCH_LEVEL = 0.6;
+const DIP_AT = CATCH_AT + BEAT;
+const DIP_SECONDS = 0.07;
+const DIP_LEVEL = 0.45;
+export const STRIKE_SECONDS = 2.2;
 export const FADE_SECONDS = 0.14;
 const AIM_TILT = 0.62;
 export const PHONE_WIDTH = 860;
+/** A phone on its side. `low` in index.css repeats it. */
+const LOW_HEIGHT = 500;
 
+export type HeroLayout = 'desk' | 'phone' | 'low';
+export const layoutFor = (width: number, height: number): HeroLayout => {
+  if (height < LOW_HEIGHT && width > height) return 'low';
+  return width < PHONE_WIDTH ? 'phone' : 'desk';
+};
+
+const flashAt = (seconds: number) => FLASHES.filter(({ at }) => seconds >= at).at(-1);
+
+/** How bright a starting tube is, 0 to 1. */
 export function strikeLevel(seconds: number): number {
-  return STRIKE.reduce((level, [time, value]) => (seconds >= time ? value : level), 0);
+  if (seconds >= STRIKE_SECONDS) return 1;
+  if (seconds >= CATCH_AT) {
+    const left = 1 - (seconds - CATCH_AT) / (STRIKE_SECONDS - CATCH_AT);
+    const warm = 1 - (1 - CATCH_LEVEL) * left * left;
+    return seconds >= DIP_AT && seconds < DIP_AT + DIP_SECONDS ? warm * DIP_LEVEL : warm;
+  }
+  const flash = flashAt(seconds);
+  if (!flash) return 0;
+  return flash.level * Math.exp(-Math.max(seconds - flash.at - FLASH_SECONDS, 0) / AFTERGLOW_SECONDS);
+}
+
+/** What the tube itself looks like meanwhile: how far in from its ends it is lit, and how much the ends glow. */
+export function strikeLook(seconds: number): { spread: number; ember: number } {
+  if (seconds < 0) return { spread: 1, ember: 0 };
+  if (seconds >= CATCH_AT) return { spread: 1, ember: Math.max(1 - (seconds - CATCH_AT) / 0.6, 0) };
+  return { spread: flashAt(seconds)?.spread ?? 0, ember: Math.min(seconds / 0.3, 1) };
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
@@ -63,10 +106,20 @@ interface LayoutInput {
 
 /** Where every bar hangs before the visitor moves it. None of them may cross the copy. */
 export function defaultPlacements({ width, height, headerBottom, lettersTop, panelTop }: LayoutInput): Placement[] {
-  if (width < PHONE_WIDTH) {
+  const layout = layoutFor(width, height);
+  if (layout === 'low') {
+    const length = width * 0.36;
     return [
-      { x: width * 0.47, y: headerBottom + 26, length: width * 0.84, angle: -0.015 },
-      { x: width - 16, y: headerBottom + 140, length: 160, angle: 1.52 },
+      { x: 20 + length / 2, y: headerBottom + 8, length, angle: -0.015 },
+      { x: width - 16, y: height * 0.5, length: height * 0.5, angle: 1.52 },
+      { x: width * 0.72, y: height - 8, length: width * 0.4, angle: 0 },
+    ];
+  }
+  if (layout === 'phone') {
+    const grazer = Math.min(160, height * 0.2);
+    return [
+      { x: width * 0.47, y: headerBottom + 20, length: width * 0.84, angle: -0.015 },
+      { x: width - 16, y: headerBottom + 56 + grazer / 2, length: grazer, angle: 1.52 },
       { x: width * 0.5, y: height - 9, length: width * 0.86, angle: 0 },
     ];
   }

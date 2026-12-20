@@ -1,4 +1,4 @@
-import { FADE_SECONDS, FIXTURES, STRIKE_SECONDS, strikeLevel, toSegment, type Placement, type Vec3 } from './fixtures';
+import { FADE_SECONDS, FIXTURES, STRIKE_SECONDS, strikeLevel, strikeLook, toSegment, type Placement, type Vec3 } from './fixtures';
 import type { Lights } from './scene';
 
 /** What a fixture is doing. `since` is in seconds on the performance clock. */
@@ -51,6 +51,10 @@ export function readLights(power: readonly Power[], placements: readonly Placeme
     aim: segments.map(({ aim }) => aim),
     wash: FIXTURES.map(({ color, power: watts }, index) => scaled(color, watts * levels[index])),
     tube: FIXTURES.map(({ color }, index) => scaled(color, levels[index])),
+    start: power.map(({ mode, since }) => {
+      const { spread, ember } = strikeLook(mode === 'striking' ? now - since : Infinity);
+      return [spread, ember] as const;
+    }),
     glow: Math.min(levels.reduce((sum, level) => sum + level, 0) / 2, 1),
   };
 }

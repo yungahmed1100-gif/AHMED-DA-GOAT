@@ -1,76 +1,117 @@
-// Frame times. These run alone, so nothing else skews them.
-import { DESKTOP, check, open, passFrames, settled, waitForHeadline, waitForLights, waitForPoses } from './harness.mjs';
+// Frame times, with real wheel and finger input on high-resolution screens. These run alone, so nothing else skews them.
+import { DESKTOP, PHONE, check, open, passFrames, settled, waitForHeadline, waitForLights, waitForPoses } from './harness.mjs';
 
-const SLOW_FRAME_MS = 50;
-const MAX_SLOW_SHARE = 0.05;
+const LAPTOP = { viewport: DESKTOP, deviceScaleFactor: 2 };
+const HANDSET = { ...PHONE, deviceScaleFactor: 3 };
+const SLOW_PROCESSOR = 4;
+/** A frame this late means at least one was skipped. */
+const LATE_MS = 25;
+const MAX_LATE_SHARE = 0.02;
+const SECTIONS = ['#work li', '#more', '#about', '#profile'];
 
-async function recordFrames(page) {
+async function slowDown(page, rate) {
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setCPUThrottlingRate', { rate });
+  return session;
+}
+
+/** Counts frames while something happens. */
+async function during(page, action) {
   await page.evaluate(() => {
     window.frameTimes = [];
-    let previous = performance.now();
+    let previous = 0;
     const record = (now) => {
-      window.frameTimes.push(now - previous);
+      if (previous) window.frameTimes.push(now - previous);
       previous = now;
-      requestAnimationFrame(record);
+      window.recording = requestAnimationFrame(record);
     };
-    requestAnimationFrame(record);
+    window.recording = requestAnimationFrame(record);
+  });
+  await action();
+  return page.evaluate(() => {
+    cancelAnimationFrame(window.recording);
+    return window.frameTimes;
   });
 }
 
-async function reportFrames(page, name) {
-  const times = await page.evaluate(() => [...window.frameTimes].sort((one, other) => one - other));
-  const slow = times.filter((time) => time > SLOW_FRAME_MS).length;
-  check(name, slow / times.length <= MAX_SLOW_SHARE, `median ${times[Math.floor(times.length / 2)].toFixed(1)} ms, ${slow} slow of ${times.length}`);
+function report(name, times) {
+  const late = times.filter((time) => time > LATE_MS).length;
+  check(name, late / times.length <= MAX_LATE_SHARE, `${late} late of ${times.length}, longest ${Math.max(...times).toFixed(0)} ms`);
 }
 
-/** Frame times while the figure follows the mouse. Runs alone, so nothing else skews it. */
-export async function checkFramePacing() {
-  const { page, context } = await open({ viewport: DESKTOP });
-  await waitForLights(page);
-  await waitForPoses(page);
-  await recordFrames(page);
-  for (const [x, y] of [[200, 200], [1300, 800], [500, 700], [1000, 100]]) await page.mouse.move(x, y, { steps: 30 });
-  await reportFrames(page, 'The head follows the mouse smoothly');
-  await context.close();
-}
-
-/** Frame times over two changes of the headline. Runs alone. */
-export async function checkDecodePacing() {
-  const { page, context } = await open({ viewport: DESKTOP });
-  await waitForLights(page);
-  await waitForPoses(page);
-  await recordFrames(page);
-  for (const phrase of [2, 3]) await waitForHeadline(page, `${phrase} held`);
-  await reportFrames(page, 'The headline decodes smoothly');
-  await context.close();
-}
-
-/** Frame times while the wheel runs through About. Runs alone. */
-export async function checkAboutPacing() {
-  const { page, context } = await open({ viewport: DESKTOP });
-  await waitForLights(page);
-  await page.locator('#about').evaluate((element) => window.scrollTo({ top: element.getBoundingClientRect().top + window.scrollY - 500, behavior: 'instant' }));
-  await page.mouse.move(700, 450);
-  await recordFrames(page);
-  for (let turn = 0; turn < 160 && (await page.evaluate(() => document.querySelector('#profile').getBoundingClientRect().top > 0)); turn += 1) {
-    await page.mouse.wheel(0, 45);
-    await passFrames(page, 2);
+/** Nothing may hold the page up while the figure loads. The longest task on the page itself is what a visitor feels as a freeze. */
+export async function checkLoading() {
+  for (const [name, options, rate, limit] of [['a laptop', LAPTOP, 1, 50], ['a laptop four times slower', LAPTOP, SLOW_PROCESSOR, 100], ['a phone four times slower', HANDSET, SLOW_PROCESSOR, 100]]) {
+    const { page, context } = await open(options, () => {
+      window.longTasks = [];
+      new PerformanceObserver((list) => list.getEntries().forEach(({ startTime, duration }) => window.longTasks.push([Math.round(startTime), Math.round(duration)]))).observe({ type: 'longtask', buffered: true });
+    });
+    await slowDown(page, rate);
+    const started = await page.evaluate(() => performance.now());
+    await waitForLights(page);
+    if (options === LAPTOP) await waitForPoses(page);
+    const tasks = (await page.evaluate(() => window.longTasks)).filter(([at]) => at > started);
+    const longest = Math.max(0, ...tasks.map(([, duration]) => duration));
+    check(`Nothing freezes while ${name} loads the figure`, longest <= limit, `longest ${longest} ms of ${limit}`);
+    await context.close();
   }
-  await reportFrames(page, 'About scrolls smoothly while it decodes');
+}
+
+export async function checkScrolling() {
+  for (const [name, options, rate] of [['a wheel', LAPTOP, 1], ['a finger', HANDSET, 1], ['a finger on a phone four times slower', HANDSET, SLOW_PROCESSOR]]) {
+    const { page, context } = await open(options);
+    await waitForLights(page);
+    if (options === LAPTOP) await waitForPoses(page);
+    const session = await slowDown(page, rate);
+    const times = [];
+    for (const section of SECTIONS) {
+      await page.locator(section).first().evaluate((element) => window.scrollTo({ top: element.getBoundingClientRect().top + window.scrollY, behavior: 'instant' }));
+      if (section === SECTIONS[0]) await settled(page, 0);
+      await passFrames(page, 40);
+      times.push(...(await during(page, async () => {
+        if (options === LAPTOP) {
+          await page.mouse.move(700, 450);
+          for (let turn = 0; turn < 60; turn += 1) {
+            await page.mouse.wheel(0, 90);
+            await passFrames(page, 2);
+          }
+          return;
+        }
+        for (let swipe = 0; swipe < 4; swipe += 1) await session.send('Input.synthesizeScrollGesture', { x: 195, y: 600, yDistance: -900, speed: 1500, gestureSourceType: 'touch' });
+      })));
+    }
+    report(`The whole page follows ${name} smoothly`, times);
+    await context.close();
+  }
+}
+
+/** The stepped wheel that SmoothScroll.tsx turns into a glide. */
+export async function checkGliding() {
+  const { page, context } = await open(LAPTOP);
+  await waitForLights(page);
+  await waitForPoses(page);
+  await page.waitForFunction(() => document.documentElement.classList.contains('lenis'));
+  await page.locator('#work li').first().evaluate((element) => window.scrollTo({ top: element.getBoundingClientRect().top + window.scrollY, behavior: 'instant' }));
+  await settled(page, 0);
+  const times = await during(page, async () => {
+    for (let turn = 0; turn < 40; turn += 1) {
+      await page.evaluate(() => document.elementFromPoint(700, 450).dispatchEvent(new WheelEvent('wheel', { deltaY: 5, deltaMode: WheelEvent.DOM_DELTA_LINE, bubbles: true, cancelable: true })));
+      await passFrames(page, 12);
+    }
+  });
+  report('A gliding wheel stays smooth over the films', times);
   await context.close();
 }
 
-/** Frame times while the wheel runs through the whole pile. Runs alone, like the other timing check. */
-export async function checkStackPacing() {
-  const { page, context } = await open({ viewport: DESKTOP });
+export async function checkHeadPacing() {
+  const { page, context } = await open(LAPTOP);
   await waitForLights(page);
   await waitForPoses(page);
-  await page.locator('#work li').first().evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
-  await settled(page, 0);
-  await page.mouse.move(700, 450);
-  await recordFrames(page);
-  const bottom = () => page.evaluate(() => document.querySelector('#more').getBoundingClientRect().top);
-  for (let turn = 0; turn < 200 && (await bottom()) > 0; turn += 1) await page.mouse.wheel(0, 90);
-  await reportFrames(page, 'The whole pile scrolls smoothly');
+  report('The head follows the mouse smoothly', await during(page, async () => {
+    for (const [x, y] of [[200, 200], [1300, 800], [500, 700], [1000, 100]]) await page.mouse.move(x, y, { steps: 40 });
+  }));
+  report('The headline decodes smoothly', await during(page, async () => {
+    for (const phrase of [2, 3]) await waitForHeadline(page, `${phrase} held`);
+  }));
   await context.close();
 }

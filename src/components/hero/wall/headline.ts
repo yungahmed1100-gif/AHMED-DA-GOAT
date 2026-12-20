@@ -3,8 +3,8 @@ import { createGlyphSheet, measurePhrase, type Box, type GlyphMask, type Mark, t
 
 /** How long a finished phrase stays, in milliseconds. */
 const HOLD_MS = 2600;
-/** The first phrase waits for the first tube to strike. */
-const START_DELAY_MS = 450;
+/** The first phrase waits for the tubes to catch. */
+const START_DELAY_MS = 1000;
 const BLANK = ['', ''];
 
 interface Options {

@@ -7,7 +7,7 @@ export const OUT = 'verify-output';
 export const DESKTOP = { width: 1440, height: 900 };
 export const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 
-export const { values } = parseArgs({ options: { url: { type: 'string' }, only: { type: 'string' } } });
+export const { values } = parseArgs({ options: { url: { type: 'string' }, only: { type: 'string' }, quick: { type: 'boolean' } } });
 const server = values.url ? null : await preview({ preview: { port: 4317 }, logLevel: 'error' });
 const url = values.url ?? server.resolvedUrls.local[0];
 mkdirSync(OUT, { recursive: true });

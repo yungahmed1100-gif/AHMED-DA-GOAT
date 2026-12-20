@@ -15,6 +15,8 @@ export interface Lights {
   aim: readonly Vec3[];
   wash: readonly Vec3[];
   tube: readonly Vec3[];
+  /** For a tube that is starting: how far in from its ends it is lit, and how much the ends glow. */
+  start: readonly (readonly [spread: number, ember: number])[];
   /** Overall level, 0 to about 1. */
   glow: number;
 }

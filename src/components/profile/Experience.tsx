@@ -10,7 +10,7 @@ function RoleRow({ role: { period, title, organisation, points } }: { role: Role
         <h4 className="font-label text-3xl leading-none sm:text-4xl">{title}</h4>
         <p className="mt-1 text-note text-berry">{organisation}</p>
         {points.length > 0 && (
-          <ul className="mt-5 max-w-[27em] space-y-3 text-body text-pretty">
+          <ul className="mt-4 max-w-[27em] space-y-2 text-note text-pretty sm:mt-5 sm:space-y-3 sm:text-body">
             {points.map((point) => (
               <li key={point}>{point}</li>
             ))}

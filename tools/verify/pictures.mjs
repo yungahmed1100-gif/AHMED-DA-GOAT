@@ -37,7 +37,7 @@ export async function redShare(page, clip) {
 /** Hides the copy, then compares its colour with the wall pixels behind every line. */
 export async function weakCopy(page, selector) {
   const blocks = await page.evaluate((query) =>
-    [...document.querySelectorAll(query)].filter((element) => element.offsetParent).map((element) => {
+    [...document.querySelectorAll(query)].filter((element) => element.offsetParent && getComputedStyle(element).visibility !== 'hidden').map((element) => {
       const range = document.createRange();
       range.selectNodeContents(element);
       return { text: element.textContent.slice(0, 20), color: getComputedStyle(element).color, lines: [...range.getClientRects()].filter(({ top, bottom, width, height }) => width >= 1 && height >= 1 && top >= 0 && bottom <= window.innerHeight).map(({ x, y, width, height }) => ({ x, y, width, height })) };

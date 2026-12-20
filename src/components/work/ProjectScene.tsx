@@ -14,11 +14,13 @@ interface ProjectSceneProps {
   isMirrored: boolean;
   /** 0 when the card appears at the bottom of the screen, 1 when it has settled. */
   arrival: MotionValue<number>;
+  /** On or close to the screen. */
+  isNear: boolean;
   isCovered: boolean;
 }
 
 /** A screen, a phone and a logo at three real depths. They land one after the other, and part as the scene tilts to the cursor. */
-export function ProjectScene({ project, isMirrored, arrival, isCovered }: ProjectSceneProps) {
+export function ProjectScene({ project, isMirrored, arrival, isNear, isCovered }: ProjectSceneProps) {
   const isMotionReduced = useReducedMotion() ?? false;
   const x = useSpring(0, SPRING_PANEL);
   const y = useSpring(0, SPRING_PANEL);
@@ -44,7 +46,7 @@ export function ProjectScene({ project, isMirrored, arrival, isCovered }: Projec
     <div onPointerMove={tilt} onPointerLeave={rest} className="project-scene">
       <motion.div style={{ rotateX, rotateY, y: screenRise }} className="relative transform-3d">
         {film ? (
-          <Film id={id} name={name} isMirrored={isMirrored} isCovered={isCovered} />
+          <Film id={id} name={name} isMirrored={isMirrored} isNear={isNear} isCovered={isCovered} />
         ) : (
           <img
             src={`${IMAGE_BASE}${id}.webp`}
@@ -64,7 +66,7 @@ export function ProjectScene({ project, isMirrored, arrival, isCovered }: Projec
           height={952}
           loading="lazy"
           alt={`${name} on a phone`}
-          className={`absolute -bottom-[9%] h-auto w-[19%] translate-z-[70px] rounded-[10px] bg-deep shadow-plate outline-1 outline-offset-[3px] outline-chalk/30 ring-[3px] ring-wall sm:rounded-2xl sm:outline-offset-[5px] sm:ring-[5px] ${isMirrored ? '-left-[3%]' : '-right-[3%]'}`}
+          className={`scene-phone absolute h-auto translate-z-[70px] rounded-[10px] bg-deep shadow-plate outline-1 outline-offset-[3px] outline-chalk/30 ring-[3px] ring-wall sm:rounded-2xl sm:outline-offset-[5px] sm:ring-[5px] ${isMirrored ? 'low:-left-[3%] lg:-left-[3%]' : 'low:-right-[3%] lg:-right-[3%]'}`}
         />
         {logo && (
           <motion.span style={{ y: logoRise }} className={`absolute -top-[5%] flex h-[17%] translate-z-[110px] items-center rounded-lg p-[1.6%] shadow-plate ${logo.needsPlate ? 'bg-chalk' : 'bg-wall ring-1 ring-chalk/20'} ${isMirrored ? 'right-[4%]' : 'left-[4%]'}`}>

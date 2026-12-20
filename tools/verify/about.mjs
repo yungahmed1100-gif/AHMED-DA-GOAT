@@ -1,5 +1,5 @@
 // About and Profile.
-import { DESKTOP, OUT, check, open, passFrames } from './harness.mjs';
+import { DESKTOP, OUT, PHONE, check, open, passFrames } from './harness.mjs';
 import { weakCopy } from './pictures.mjs';
 
 /** Reads the About section from top to bottom, the way a visitor scrolls, and watches every text decode. */

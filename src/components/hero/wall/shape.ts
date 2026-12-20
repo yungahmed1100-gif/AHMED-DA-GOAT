@@ -63,7 +63,7 @@ export function shownAt([x, y, z]: Point): readonly [across: number, down: numbe
   return [0.5 + (x * scale) / (CAMERA.tall * CAMERA.aspect), 0.5 - ((z - CAMERA.z) * scale - (CAMERA.middle - CAMERA.z)) / CAMERA.tall];
 }
 
-export function restingShape(depth: Uint16Array, pose: Pose): Float32Array {
+export function restingShape(depth: Uint16Array, pose: Pose): Float32Array<ArrayBuffer> {
   if (depth.length !== GRID_COLUMNS * GRID_ROWS) throw new Error(`Expected ${GRID_COLUMNS * GRID_ROWS} depths, got ${depth.length}`);
   const shape = new Float32Array(depth.length * VALUES_PER_POINT);
   depth.forEach((value, index) => {

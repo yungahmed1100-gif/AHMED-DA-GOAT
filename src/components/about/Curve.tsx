@@ -48,10 +48,10 @@ export function Curve() {
             <motion.span style={{ opacity: redShare }} className="curve-pool curve-pool-red" />
           </motion.div>
         </motion.div>
-        <div className="mx-auto flex h-full w-full max-w-[1360px] flex-col">
+        <div className="measure flex h-full w-full flex-col">
           <h3 className="title-2"><Decode text={title} /></h3>
           <p className="mt-5 max-w-[21em] text-body text-mist"><Decode text={text} delay={260} /></p>
-          <div className="relative mt-10 min-h-[220px] flex-1" data-drawn>
+          <div className="relative mt-8 min-h-[220px] flex-1" data-drawn>
             <motion.svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ clipPath }} className="absolute inset-0 h-full w-full overflow-visible">
               <defs>
                 <linearGradient id="curve-light" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0">

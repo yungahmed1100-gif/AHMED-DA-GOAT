@@ -10,8 +10,8 @@ export function FeaturedWork() {
   const isStacked = useMediaQuery(STACK_QUERY);
   return (
     <section id="work" aria-labelledby="work-title" className="sheet bg-ice">
-      <header className="px-5 pt-24 pb-32 text-deep min-[860px]:px-10 min-[860px]:pt-36 min-[860px]:pb-44">
-        <div className="mx-auto max-w-[1360px]">
+      <header className="sheet-pad text-deep">
+        <div className="measure">
           <RevealTitle id="work-title" className="title-1 text-berry">{title}</RevealTitle>
           <Reveal as="p" index={1} className="mt-6 max-w-[23em] text-lead">{description}</Reveal>
         </div>

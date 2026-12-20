@@ -1,12 +1,24 @@
 .hero {
   position: relative;
   display: flex;
-  min-height: max(720px, 100svh);
+  height: max(500px, 100svh);
   flex-direction: column;
   overflow: hidden;
   color: var(--color-chalk);
   background: var(--color-wall);
   transform-origin: 50% 30%;
+}
+
+@media (min-width: 860px) and (min-height: 500px) {
+  .hero {
+    height: max(720px, 100svh);
+  }
+}
+
+@media (max-height: 499px) and (orientation: landscape) {
+  .hero {
+    height: max(320px, 100svh);
+  }
 }
 
 /* The hero stays put while the next section covers it, which takes one more screen of scrolling.
@@ -64,13 +76,13 @@
 }
 
 /* Clear of the tails of p and y, which grow with the headline. */
-@media (min-width: 860px) {
+@media (min-width: 860px) and (min-height: 500px) {
   .hero-copy {
     padding-top: 1vw;
   }
 }
 
-@media (min-width: 860px) and (max-width: 1279px) {
+@media (min-width: 860px) and (max-width: 1279px) and (min-height: 500px) {
   /* A narrower headline and copy, so the figure between them and the panel does not shrink. */
   .sign-heading {
     font-size: clamp(116px, min(14.6vw, max((100svh - 466px) / 1.76, 152px)), 190px);
@@ -97,15 +109,93 @@
   }
 }
 
-/* Below this width the figure stands between the headline and the copy. */
+/* Below this width the figure stands between the headline and the copy, and fills whatever height they leave. */
 @media (max-width: 859px) {
   .sign-heading {
-    margin-top: 64px;
-    font-size: clamp(72px, 22.5vw, 170px);
+    margin-top: 44px;
+    font-size: clamp(60px, min(22.5vw, 11.4svh), 170px);
+  }
+}
+
+/* On phones the copy runs over the jacket and the shirt, so it lies on a soft shade. */
+@media (max-width: 859px), (max-height: 499px) {
+  .hero-copy {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .hero-copy p {
+    color: var(--color-chalk);
+  }
+
+  .hero-copy::before {
+    position: absolute;
+    z-index: -1;
+    inset: -56px -60px -80px;
+    content: '';
+    background: linear-gradient(transparent, rgb(5 8 14 / 0.88) 64px);
+  }
+}
+
+/* A phone on its side: texts on the left, figure on the right. */
+@media (max-height: 499px) and (orientation: landscape) {
+  .sign-heading {
+    margin-top: 22px;
+    font-size: clamp(48px, 18svh, 84px);
   }
 
   .hero-copy {
-    margin-top: clamp(290px, 88vw, 460px);
+    max-width: min(46vw, 21em);
+  }
+
+  .hero-copy::before {
+    inset: -10px -20px;
+    background: rgb(5 8 14 / 0.6);
+    filter: blur(16px);
+  }
+}
+
+.hero-edge {
+  padding-right: max(20px, env(safe-area-inset-right));
+  padding-left: max(20px, env(safe-area-inset-left));
+}
+
+@media (min-width: 860px) and (min-height: 500px) {
+  .hero-edge {
+    padding-inline: 40px;
+  }
+}
+
+/* On phones the light controls rise from the lower edge when asked for, so the figure they light stays in view. */
+@media (max-width: 859px), (max-height: 499px) {
+  .light-sheet {
+    position: absolute;
+    z-index: 30;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: max(12px, env(safe-area-inset-left));
+    max-width: 420px;
+    max-height: calc(100% - 24px);
+    margin-inline: auto;
+    overflow-y: auto;
+    border-radius: 16px;
+    transition:
+      transform 420ms var(--ease-out),
+      opacity 200ms,
+      visibility 420ms;
+  }
+
+  .light-sheet:not([data-open]) {
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+
+@media (max-height: 499px) and (orientation: landscape) {
+  .light-sheet {
+    left: auto;
+    width: 320px;
   }
 }
 
@@ -205,11 +295,12 @@
 
 @media (max-width: 859px) {
   .still-figure {
-    top: 290px;
+    top: 34%;
     right: 50%;
     bottom: auto;
-    height: max(300px, 42svh);
+    height: 46%;
     translate: 50% 0;
+    mask: linear-gradient(#000 60%, transparent);
   }
 
   .still-wall::before {

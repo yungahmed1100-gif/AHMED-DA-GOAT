@@ -23,6 +23,7 @@ uniform vec3 barB[COUNT];
 uniform vec3 aim[COUNT];
 uniform vec3 wash[COUNT];  // colour x power x level x dimmer
 uniform vec3 tube[COUNT];  // colour x level x dimmer, never the power
+uniform vec2 start[COUNT]; // while a tube starts: how far in from its ends it is lit, and how much the ends glow
 ${TONE}
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float valueNoise(vec2 p) {
@@ -77,9 +78,9 @@ float visibility(vec2 p, float z, vec3 A, vec3 B, float jitter, bool nearLetters
   return seen / 8.0;
 }
 
-float segmentDistance(vec2 p, vec2 a, vec2 b) {
+float alongSegment(vec2 p, vec2 a, vec2 b) {
   vec2 ab = b - a;
-  return length(p - a - ab * clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0));
+  return clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
 }
 
 void main() {
@@ -121,7 +122,7 @@ void main() {
   float jitter = hash(gl_FragCoord.xy);
   vec3 base = vec3(0.0), top = vec3(0.0), bars = vec3(0.0);
   for (int i = 0; i < COUNT; i++) {
-    if (tube[i].r + tube[i].g + tube[i].b < 0.0005) continue;
+    if (tube[i].r + tube[i].g + tube[i].b + start[i].y < 0.0005) continue;
     if (face < 0.995) {
       float light = irradiance(basePoint, baseNormal, barA[i], barB[i], aim[i]);
       if (!isSide && light > 0.00001) light *= visibility(p, 0.0, barA[i], barB[i], jitter, nearLetters, true);
@@ -131,10 +132,15 @@ void main() {
       float light = irradiance(vec3(p, LETTER_Z), faceNormal, barA[i], barB[i], aim[i]);
       top += wash[i] * light * visibility(p, LETTER_Z, barA[i], barB[i], jitter, false, false);      // the headline stands in front of the figure
     }
-    float d = segmentDistance(p, barA[i].xy, barB[i].xy);
+    float along = alongSegment(p, barA[i].xy, barB[i].xy);
+    float d = length(p - mix(barA[i].xy, barB[i].xy, along));
+    float fromEnd = 1.0 - abs(along * 2.0 - 1.0);
+    float gas = 1.0 - smoothstep(start[i].x, start[i].x + 0.3, fromEnd) * step(start[i].x, 0.99);
     float core = smoothstep(2.4, 0.7, d) * 7.0;
-    bars += mix(tube[i], vec3(dot(tube[i], vec3(0.4))), 0.55) * core;
-    bars += tube[i] * (exp(-d * d / 240.0) * 0.55 + exp(-d / 90.0) * 0.045);
+    bars += mix(tube[i], vec3(dot(tube[i], vec3(0.4))), 0.55) * core * gas;
+    bars += tube[i] * (exp(-d * d / 240.0) * 0.55 + exp(-d / 90.0) * 0.045) * gas;
+    float heat = fromEnd * length(barB[i].xy - barA[i].xy) * 0.5;      // the wire at each end glows before the gas does
+    bars += vec3(1.0, 0.34, 0.1) * start[i].y * exp(-heat / 5.0) * (smoothstep(2.4, 0.7, d) * 1.6 + exp(-d * d / 90.0) * 0.22);
   }
 
   // Blue light on red paint is black, so resolving letters answer to how much light there is, not to its colour.

@@ -2,11 +2,10 @@
   perspective: 1400px;
 }
 
-/* Cards that pin and pile up. The item is the card (100), the hold (40, see HOLD in stack.ts) and the
-   time the next card needs to cover it (100). The item itself does not stick, so links to it keep working. */
+/* Cards that pin and pile up. The item is as tall as the card, its hold and the time the next card needs to
+   cover it, which ProjectCard.tsx sets. The item itself does not stick, so links to it keep working. */
 .stack-item {
   position: relative;
-  height: 240lvh;
   margin-bottom: -100lvh;
 }
 
@@ -67,6 +66,37 @@
   }
 }
 
+/* The site on a phone, in front of the site on a screen. */
+.scene-phone {
+  bottom: -9%;
+  width: 19%;
+}
+
+/* Upright, the phone is larger and hangs far below the screen, and the name of the project stands beside it. */
+@media (max-width: 1023px) and (min-height: 500px) {
+  .project-card {
+    --phone: 30%;
+  }
+
+  .scene-phone {
+    right: 0;
+    bottom: -58%;
+    width: var(--phone);
+  }
+
+  .project-copy {
+    padding-top: clamp(22px, 3.4svh, 40px);
+  }
+
+  .project-copy > :is(p:first-child, h3) {
+    max-width: calc(100% - var(--phone) - 24px);
+  }
+
+  .project-copy > h3 {
+    min-height: calc((100vw - 40px) * 0.28);
+  }
+}
+
 .light-bar {
   position: absolute;
   z-index: -1;
@@ -103,6 +133,11 @@
     0 0 5px 1px var(--light),
     0 0 22px 5px color-mix(in srgb, var(--light) 65%, transparent),
     0 0 70px 14px color-mix(in srgb, var(--light) 30%, transparent);
+}
+
+/* A masked gradient this large costs too much to keep for cards nobody sees. */
+[id]:not([data-near]) > .stack-card .light-pool {
+  display: none;
 }
 
 .light-pool {

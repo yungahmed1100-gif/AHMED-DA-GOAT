@@ -19,8 +19,11 @@ export async function checkLights() {
   await waitForHeadline(page, '1 held');
   const struck = await wallDraws(page);
   check('The tubes flicker on load', struck > 10, `${struck} wall redraws`);
+  await waitForHeadline(page, '2 held');
+  await passFrames(page, IDLE_FRAMES);      // the picture is drawn sharply once when things come to rest
+  const rested = await wallDraws(page);
   await passFrames(page, IDLE_FRAMES);
-  check('While a phrase is held, the wall is never relit', (await wallDraws(page)) === struck);
+  check('While a phrase is held, the wall is never relit', (await wallDraws(page)) === rested);
   await page.getByRole('switch', { name: /Headline/ }).click();      // the rest compares pictures, so the words must stay
   await page.screenshot({ path: `${OUT}/desktop.png` });
 
@@ -116,8 +119,10 @@ export async function checkHeadline() {
     return before === (await now());
   };
   const longerThanAHold = 200;
+  const untilSharp = 60;      // at rest the picture is drawn sharply once more
   const headline = page.getByRole('switch', { name: /Headline/ });
   await headline.click();
+  await passFrames(page, untilSharp);
   const isSwitchedOff = await staysFor(longerThanAHold);
   await headline.click();
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
@@ -211,15 +216,24 @@ export async function checkContrast(options) {
   const { width, height } = options.viewport;
   const { page, context } = await open(options);
   await waitForLights(page);
-  const uplight = page.getByRole('switch', { name: /Uplight/ });
-  await uplight.click();
+  const lights = page.getByRole('button', { name: 'Lights', exact: true });
+  const isSheet = await lights.isVisible();
+  if (isSheet) await lights.click();
+  await page.getByRole('switch', { name: /Uplight/ }).click();
+  const inSheet = isSheet ? await (async () => {
+    await waitForLights(page);
+    const found = await weakCopy(page, '.hero form p:not([role=status])');
+    await page.getByRole('button', { name: 'Close the light controls' }).click();
+    await page.locator('.light-sheet').waitFor({ state: 'hidden' });
+    return found;
+  })() : [];
   await page.evaluate(() => {      // reaching the switch may have pulled the next section over the panel
     const end = document.querySelector('.hero').offsetHeight - window.innerHeight;
     if (window.scrollY > end) window.scrollTo({ top: end, behavior: 'instant' });
   });
   await waitForLights(page);
   await passFrames(page, 3);
-  const weak = await weakCopy(page, '.hero-copy p, .hero nav a, .hero form p:not([role=status])');
+  const weak = [...inSheet, ...(await weakCopy(page, '.hero-copy p, .hero nav a, .hero form p:not([role=status])'))];
   check(`Copy is readable with every light on at ${width}x${height}`, weak.length === 0, weak.join(', '));
   await context.close();
 }

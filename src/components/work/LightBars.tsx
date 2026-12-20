@@ -1,14 +1,18 @@
 import type { CSSProperties } from 'react';
 import { motion, useReducedMotion, type MotionValue } from 'motion/react';
-import { SECOND_BAR_DELAY, STRIKE } from '../../motion.tokens';
-import { FIXTURES } from '../hero/wall/fixtures';
+import { BEAT, FIXTURES, STRIKE_SECONDS, strikeLevel } from '../hero/wall/fixtures';
 
 const [WASHER, GRAZER] = FIXTURES;
 /** The tube looks pale, the light it throws on the wall is stronger in colour, as in the hero. */
 const BARS = [
   { side: 'left', color: WASHER.css, pool: 'rgb(87 194 255)', delay: 0 },
-  { side: 'right', color: GRAZER.css, pool: 'var(--color-berry)', delay: SECOND_BAR_DELAY },
+  { side: 'right', color: GRAZER.css, pool: 'var(--color-berry)', delay: BEAT },
 ] as const;
+
+/** The start of a tube in the hero, read off often enough to look the same here. */
+const STEPS_PER_SECOND = 30;
+const STEPS = Math.round(STRIKE_SECONDS * STEPS_PER_SECOND);
+const STRIKE_LEVELS = Array.from({ length: STEPS + 1 }, (_, step) => strikeLevel((step / STEPS) * STRIKE_SECONDS));
 
 interface LightBarsProps {
   /** Turns true once, when the card has settled. */
@@ -26,8 +30,8 @@ export function LightBars({ isOn, power }: LightBarsProps) {
         <motion.div
           data-lit={isOn}
           initial={{ opacity: isMotionReduced ? 1 : 0 }}
-          animate={isOn && !isMotionReduced ? { opacity: [...STRIKE.levels] } : undefined}
-          transition={{ duration: STRIKE.duration, times: [...STRIKE.times], delay, ease: 'linear' }}
+          animate={isOn && !isMotionReduced ? { opacity: STRIKE_LEVELS } : undefined}
+          transition={{ duration: STRIKE_SECONDS, delay, ease: 'linear' }}
           className="absolute inset-0"
         >
           <span className="light-pool" />

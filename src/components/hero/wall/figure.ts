@@ -1,6 +1,7 @@
 import { createTexture } from './gl';
 import { FRONT, VIEWS, loadOrder } from './pose';
-import { GRID_COLUMNS, GRID_ROWS, restingShape } from './shape';
+import { GRID_COLUMNS, GRID_ROWS } from './shape';
+import { createViewLoader } from './viewLoader';
 
 /** The figure in one head pose: its colour and outline, how bright it is under each of six lights, and its shape. */
 export interface FigureView {
@@ -19,26 +20,18 @@ export const FIGURE_WIDTH = 1280;
 export const FIGURE_HEIGHT = 1096;
 
 const numbered = (view: number) => String(view).padStart(2, '0');
-export const figureColorSrc = (base: string, view = FRONT) => `${base}color-${numbered(view)}.webp`;
+const figureColorSrc = (base: string, view: number) => `${base}color-${numbered(view)}.webp`;
+/** The front in a smaller size, for phones and for the page without WebGL. */
+export const stillFigureSrc = (base: string) => `${base}front-small.webp`;
+/** A worker has another address than the page, so it needs full ones. */
+const absolute = (src: string) => new URL(src, window.location.href).href;
 
-async function loadImage(src: string): Promise<HTMLImageElement> {
-  const image = new Image();
-  image.src = src;
-  await image.decode();
-  return image;
-}
-
-async function loadDepth(src: string): Promise<Uint16Array> {
-  const response = await fetch(src);
-  if (!response.ok) throw new Error(`${src} answered ${response.status}`);
-  return new Uint16Array(await response.arrayBuffer());
-}
-
-function upload(gl: WebGLRenderingContext, image: HTMLImageElement, format: number): WebGLTexture {
+function upload(gl: WebGLRenderingContext, image: ImageBitmap, format: number): WebGLTexture {
   const texture = createTexture(gl);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
   gl.texImage2D(gl.TEXTURE_2D, 0, format, format, gl.UNSIGNED_BYTE, image);
+  image.close();
   return texture;
 }
 
@@ -56,7 +49,12 @@ function createTriangles(gl: WebGLRenderingContext): Pick<Figure, 'triangles' | 
   return { triangles, triangleCount: corners.length };
 }
 
-const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+/** Handing a picture to the graphics chip takes a few milliseconds, so each one waits for a quiet moment of its own. */
+const quietMoment = () =>
+  new Promise<void>((resolve) => {
+    if ('requestIdleCallback' in window) window.requestIdleCallback(() => resolve(), { timeout: 400 });
+    else setTimeout(resolve, 24);
+  });
 
 interface LoadOptions {
   base: string;
@@ -69,21 +67,31 @@ interface LoadOptions {
 /** Loads the front, then the rest one at a time, reporting after each so the head can turn as soon as possible. */
 export async function loadFigure(gl: WebGLRenderingContext, { base, canTurn, isCancelled, onView }: LoadOptions): Promise<void> {
   let figure: Figure = { views: VIEWS.map(() => null), ...createTriangles(gl) };
-  for (const view of canTurn ? loadOrder() : [FRONT]) {
-    const [color, light, depth] = await Promise.all([
-      loadImage(figureColorSrc(base, view)),
-      loadImage(`${base}light-${numbered(view)}.webp`),
-      loadDepth(`${base}depth-${numbered(view)}.bin`),
-    ]);
-    const shape = restingShape(depth, VIEWS[view]);
-    await nextFrame();
-    if (isCancelled()) return;
-    const points = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, points);
-    gl.bufferData(gl.ARRAY_BUFFER, shape, gl.STATIC_DRAW);
-    const loaded = { color: upload(gl, color, gl.RGBA), light: upload(gl, light, gl.LUMINANCE), points };
-    figure = { ...figure, views: figure.views.map((current, index) => (index === view ? loaded : current)) };
-    onView(figure);
+  const loader = createViewLoader();
+  try {
+    for (const view of canTurn ? loadOrder() : [FRONT]) {
+      const files = await loader.load({
+        color: absolute(canTurn ? figureColorSrc(base, view) : stillFigureSrc(base)),
+        light: absolute(`${base}light-${numbered(view)}.webp`),
+        depth: absolute(`${base}depth-${numbered(view)}.bin`),
+        pose: VIEWS[view],
+      });
+      const steps = [() => upload(gl, files.color, gl.RGBA), () => upload(gl, files.light, gl.LUMINANCE)];
+      const textures: WebGLTexture[] = [];
+      for (const step of steps) {
+        await quietMoment();
+        if (isCancelled()) return;
+        textures.push(step());
+      }
+      const points = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, points);
+      gl.bufferData(gl.ARRAY_BUFFER, files.shape, gl.STATIC_DRAW);
+      const loaded = { color: textures[0], light: textures[1], points };
+      figure = { ...figure, views: figure.views.map((current, index) => (index === view ? loaded : current)) };
+      onView(figure);
+    }
+  } finally {
+    loader.close();
   }
 }
 

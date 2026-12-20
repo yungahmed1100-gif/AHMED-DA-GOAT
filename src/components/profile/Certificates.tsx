@@ -5,7 +5,7 @@ import { Chapter } from './Chapter';
 
 function CertificateCard({ certificate: { id, title, issuer, issued, note, verifyUrl }, index }: { certificate: Certificate; index: number }) {
   return (
-    <Reveal as="li" index={index} className="certificate">
+    <Reveal as="li" index={index} className="certificate max-sm:w-[78%] max-sm:shrink-0 max-sm:snap-start">
       <img src={`/profile/${id}.webp`} {...CERTIFICATE_SIZE} loading="lazy" alt={`${issuer} certificate for ${title}`} className="lift h-auto w-full rounded-lg shadow-plate" />
       <h4 className="mt-6 font-label text-3xl leading-none">{title}</h4>
       <p className="mt-1 text-note">{issuer}, issued {issued}</p>
@@ -23,7 +23,7 @@ function CertificateCard({ certificate: { id, title, issuer, issued, note, verif
 export function Certificates() {
   return (
     <Chapter id="certificates" title="Certificates">
-      <ul className="grid gap-x-10 gap-y-14 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="swipe-row gap-x-5 sm:grid sm:grid-cols-2 sm:gap-x-10 sm:gap-y-14 xl:grid-cols-3">
         {profile.certificates.map((certificate, index) => (
           <CertificateCard key={certificate.id} certificate={certificate} index={index} />
         ))}

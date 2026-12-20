@@ -3,9 +3,16 @@
 @import './styles/base.css';
 @import './styles/pieces.css';
 @import './styles/scramble.css';
+@import './styles/menu.css';
 @import './styles/hero.css';
 @import './styles/work.css';
 @import './styles/about.css';
+
+/* The hero has three layouts: wide screens, phones upright (everything else), and phones on their side. `layoutFor` in fixtures.ts repeats this. */
+@custom-variant desk (@media (min-width: 860px) and (min-height: 500px));
+/* Both kinds of phone. */
+@custom-variant pocket (@media (max-width: 859px), (max-height: 499px));
+@custom-variant low (@media (max-height: 499px) and (orientation: landscape));
 
 /* Retheme here. Ice and berry are Ahmed's two brand colours; the rest supports them. */
 @theme {

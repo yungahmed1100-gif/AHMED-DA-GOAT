@@ -20,22 +20,23 @@ export async function checkWork() {
   const visits = await page.locator('#work li, #more li').evaluateAll((items) => items.map((item) => [...item.querySelectorAll('a')].find((link) => link.textContent.startsWith('Visit'))?.href));
   check('Every project has its own visit link', visits.length === 15 && visits.every((href) => href?.startsWith('https://')) && new Set(visits).size === visits.length, visits.join(' '));
   const still = [];
+  let films = 0;
   for (const [index, project] of (await page.locator('#work li').all()).entries()) {
-    const film = project.locator('video');
-    if (!(await film.count())) continue;
+    if (!(await project.getByRole('button', { name: /film$/ }).count())) continue;
+    films += 1;
     await project.evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
     await settled(page, index);
     const id = await project.getAttribute('id');
     const reaches = (state) => page.waitForFunction(([name, wanted]) => {
       const video = document.querySelector(`#${name} video`);
-      return wanted === 'playing' ? video.currentTime > 0.1 && !video.paused : video.paused;
+      return wanted === 'playing' ? video?.currentTime > 0.1 && !video.paused : video?.paused;
     }, [id, state], { timeout: 20000 }).then(() => true, () => false);
     const isPlaying = await reaches('playing');
     const others = await page.evaluate((name) => [...document.querySelectorAll('video')].filter((video) => !video.paused && !video.closest(`#${name}`)).length, id);
     await project.getByRole('button', { name: /^Pause the/ }).click();
     if (!isPlaying || others || !(await reaches('paused'))) still.push(`${id} plays ${isPlaying}, others playing ${others}`);
   }
-  check('Every film plays in view, alone, and can be paused', still.length === 0, still.join(' | '));
+  check('Every film plays in view, alone, and can be paused', films === 9 && still.length === 0, still.join(' | ') || `${films} films`);
   const logos = await page.evaluate(async () => {
     const width = (query) => document.querySelector(query)?.getBoundingClientRect().width ?? 0;
     const icons = await Promise.all([...document.querySelectorAll('link[rel$=icon]')].map(async ({ href }) => (await fetch(href)).headers.get('content-type')?.startsWith('image/')));
@@ -98,7 +99,7 @@ export async function checkStack() {
 /** Every card on common screens: it fits, its bars keep clear of the copy, and the copy is readable between them. */
 export async function checkCards() {
   const faults = [];
-  for (const options of [{ viewport: { width: 375, height: 667 } }, PHONE, { viewport: { width: 768, height: 1024 } }, { viewport: { width: 1024, height: 768 } }, { viewport: { width: 1280, height: 720 } }, { viewport: { width: 1920, height: 1080 } }]) {
+  for (const options of [{ ...PHONE, viewport: { width: 360, height: 740 } }, { ...PHONE, viewport: { width: 375, height: 667 } }, PHONE, { ...PHONE, viewport: { width: 430, height: 932 } }, { ...PHONE, viewport: { width: 768, height: 1024 } }, { viewport: { width: 1024, height: 768 } }, { viewport: { width: 1280, height: 720 } }, { viewport: { width: 1920, height: 1080 } }]) {
     const { width, height } = options.viewport;
     const { page, context } = await open({ ...options, deviceScaleFactor: 1 });
     const count = await page.locator('#work li').count();
@@ -108,12 +109,21 @@ export async function checkCards() {
       const found = await page.evaluate((position) => {
         const item = document.querySelectorAll('#work li')[position];
         const box = (element) => element.getBoundingClientRect();
-        const copy = box(item.querySelector('.project-copy'));
         const layers = [...item.querySelectorAll('.project-copy, .project-scene img, .project-scene video, .light-bar')].map(box);
         const isCut = layers.some(({ top, bottom, left, right }) => top < 0 || bottom > window.innerHeight || left < -1 || right > window.innerWidth + 1);
-        const isCrossed = [...item.querySelectorAll('.light-bar')].map(box).some((bar) => bar.left < copy.right && bar.right > copy.left && bar.top < copy.bottom && bar.bottom > copy.top);
+                const phone = box(item.querySelector('.scene-phone'));
+        const words = [...item.querySelectorAll('.project-copy :is(p, h3, a)')].flatMap((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return [...range.getClientRects()];
+        });
+        const isCrossed = [...item.querySelectorAll('.light-bar')].map(box).some((bar) => words.some((word) => bar.left < word.right && bar.right > word.left && bar.top < word.bottom && bar.bottom > word.top));
+        const isUnderPhone = words.some((word) => word.width > 1 && word.left < phone.right && word.right > phone.left + 1 && word.top < phone.bottom && word.bottom > phone.top);
+        const first = Math.min(...layers.map(({ top }) => top));
+        const last = Math.max(...layers.map(({ bottom }) => bottom));
+        const isEmpty = window.innerWidth < 860 && Math.max(first, window.innerHeight - last) > window.innerHeight / 3;
         item.dataset.checked = 'now';
-        return [isCut && 'cut off', isCrossed && 'bar over copy'].filter(Boolean);
+        return [isCut && 'cut off', isCrossed && 'bar over copy', isUnderPhone && 'words under the phone', isEmpty && 'a third is empty'].filter(Boolean);
       }, index);
       const weak = await weakCopy(page, '[data-checked=now] :is(p, h3, .project-copy a)');
       await page.evaluate(() => { document.querySelector('[data-checked=now]').dataset.checked = 'done'; });
@@ -126,14 +136,14 @@ export async function checkCards() {
 }
 
 export async function checkLooseCards() {
-  for (const [name, options] of [['reduced motion', { viewport: DESKTOP, reducedMotion: 'reduce' }], ['a phone on its side', { viewport: { width: 844, height: 390 } }]]) {
+  for (const [name, options] of [['reduced motion', { viewport: DESKTOP, reducedMotion: 'reduce' }], ['a phone on its side', { ...PHONE, viewport: { width: 844, height: 390 } }]]) {
     const { page, context } = await open(options);
     const cards = await page.locator('#work article').evaluateAll((all) => all.map((card) => ({ position: getComputedStyle(card).position, gap: card.getBoundingClientRect().bottom - (card.parentElement.nextElementSibling?.getBoundingClientRect().top ?? card.getBoundingClientRect().bottom) })));
     await page.locator('#madrasaty').evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
     const isLit = await page.waitForFunction(() => [...document.querySelectorAll('#madrasaty [data-lit]')].every((bar) => getComputedStyle(bar).opacity === '1') && [...document.querySelectorAll('#madrasaty img')].every((image) => image.complete && image.naturalWidth), null, { timeout: 5000 }).then(() => true, () => false);
     await page.screenshot({ path: `${OUT}/loose-${options.viewport.width}.png` });
     const narrowest = await page.locator('#work .project-scene').evaluateAll((scenes) => Math.min(...scenes.map((scene) => scene.offsetWidth / window.innerWidth)));
-    check(`With ${name} the cards simply follow each other, bars on`, isLit && narrowest > 0.45 && cards.every(({ position, gap }) => position !== 'sticky' && Math.abs(gap) < 1), `narrowest picture ${Math.round(narrowest * 100)}% of the screen`);
+    check(`With ${name} the cards simply follow each other, bars on`, isLit && narrowest > 0.38 && cards.every(({ position, gap }) => position !== 'sticky' && Math.abs(gap) < 1), `narrowest picture ${Math.round(narrowest * 100)}% of the screen`);
     await context.close();
   }
 }

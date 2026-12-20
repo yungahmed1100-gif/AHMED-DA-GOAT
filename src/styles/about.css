@@ -1,6 +1,12 @@
-/* One screen for the scene, and one and a half more to draw the line. */
+/* One screen for the scene, and the rest to draw the line. A thumb has further to travel than a wheel. */
 .curve-track {
-  height: 250lvh;
+  height: 170lvh;
+}
+
+@media (min-width: 860px) {
+  .curve-track {
+    height: 250lvh;
+  }
 }
 
 .curve-scene {

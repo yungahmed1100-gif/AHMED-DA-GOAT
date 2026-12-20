@@ -1,23 +1,26 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HOLD, coverAt, sinkLook } from './stack.ts';
+import { coverAt, holdFor, itemHeight, sinkLook } from './stack.ts';
 
-const ITEM = 2 + HOLD;
+for (const [device, isPhone] of [['wide screens', false], ['phones', true]] as const) {
+  const hold = holdFor(isPhone);
+  const cover = (screens: number) => coverAt(screens / itemHeight(hold), false, hold);
 
-test('a card holds still before the next one starts to cover it', () => {
-  assert.equal(coverAt(0, false), 0);
-  assert.equal(coverAt(HOLD / ITEM, false), 0);
-  assert.ok(coverAt((HOLD + 0.1) / ITEM, false) > 0.09);
-});
+  test(`on ${device} a card holds still before the next one starts to cover it`, () => {
+    assert.equal(cover(0), 0);
+    assert.ok(cover(hold) < 1e-9);
+    assert.ok(cover(hold + 0.1) > 0.09);
+  });
 
-test('the card is half covered half a screen later, and fully covered after a whole one', () => {
-  assert.ok(Math.abs(coverAt((HOLD + 0.5) / ITEM, false) - 0.5) < 1e-9);
-  assert.equal(coverAt((HOLD + 1) / ITEM, false), 1);
-  assert.equal(coverAt(1, false), 1);
-});
+  test(`on ${device} the card is half covered half a screen later, and fully covered after a whole one`, () => {
+    assert.ok(Math.abs(cover(hold + 0.5) - 0.5) < 1e-9);
+    assert.equal(cover(hold + 1.001), 1);
+    assert.equal(cover(itemHeight(hold)), 1);
+  });
+}
 
 test('nothing covers the last card', () => {
-  assert.equal(coverAt(0.9, true), 0);
+  assert.equal(coverAt(0.9, true, holdFor(false)), 0);
 });
 
 test('a card at rest is untouched, and it only ever sinks and darkens from there', () => {

@@ -1,19 +1,46 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FIXTURES, PHONE_WIDTH, defaultPlacements, nearestOnBar, strikeLevel, toSegment } from './fixtures.ts';
+import { FIXTURES, STRIKE_SECONDS, defaultPlacements, layoutFor, nearestOnBar, strikeLevel, toSegment } from './fixtures.ts';
 
 const DESKTOP = { width: 1440, height: 900, headerBottom: 84, lettersTop: 425, panelTop: 518 };
 const SHORT = { width: 1024, height: 768, headerBottom: 84, lettersTop: 344, panelTop: 386 };
-const PHONE = { width: 390, height: 1300, headerBottom: 76, lettersTop: 160, panelTop: 950 };
+const PHONE = { width: 390, height: 844, headerBottom: 76, lettersTop: 140, panelTop: 500 };
+const SIDEWAYS = { width: 844, height: 390, headerBottom: 60, lettersTop: 86, panelTop: 100 };
 
 const ends = (input: typeof DESKTOP, index: number) => toSegment(defaultPlacements(input)[index], FIXTURES[index]);
 
-test('a striking tube jumps between levels and then holds', () => {
+test('a starting tube flashes, catches, dips and is fully on after 2.2 seconds', () => {
+  assert.equal(strikeLevel(-1), 0);
   assert.equal(strikeLevel(0), 0);
-  assert.equal(strikeLevel(0.06), 1);
-  assert.equal(strikeLevel(0.15), 0);
-  assert.equal(strikeLevel(0.5), 0.3);
-  assert.equal(strikeLevel(5), 1);
+  assert.equal(strikeLevel(0.08), 0.5);
+  assert.ok(strikeLevel(0.4) < 0.01, 'it goes dark between two flashes');
+  assert.ok(strikeLevel(1.2) > 0.55 && strikeLevel(1.2) < 0.7, 'it catches at part of its power');
+  assert.ok(strikeLevel(1.57) < strikeLevel(1.5), 'it dips once');
+  assert.ok(strikeLevel(2) < 1);
+  assert.equal(strikeLevel(STRIKE_SECONDS), 1);
+});
+
+test('both tubes are on about 2.5 seconds after loading', () => {
+  for (const { strikeDelay } of FIXTURES.filter(({ isOnByDefault }) => isOnByDefault)) {
+    const full = strikeDelay + STRIKE_SECONDS;
+    assert.ok(full > 2.2 && full < 2.8, `${full}`);
+  }
+});
+
+test('the tubes together never flash more than three times in a second', () => {
+  const step = 0.005;
+  const delays = FIXTURES.filter(({ isOnByDefault }) => isOnByDefault).map(({ strikeDelay }) => strikeDelay);
+  const light = Array.from({ length: 800 }, (_, index) => delays.reduce((sum, delay) => sum + strikeLevel(index * step - delay), 0) / delays.length);
+  // A flash is a rise of a tenth of full light after a fall of as much.
+  let [low, high, isRising] = [0, 0, false];
+  const flashes: number[] = [];
+  light.forEach((level, index) => {
+    if (isRising) high = Math.max(high, level);
+    else low = Math.min(low, level);
+    if (!isRising && level > low + 0.1) [isRising, high] = [(flashes.push(index * step), true), level];
+    else if (isRising && level < high - 0.1) [isRising, low] = [false, level];
+  });
+  for (const start of flashes) assert.ok(flashes.filter((at) => at >= start && at < start + 1).length <= 3, flashes.join(' '));
 });
 
 test('each bar throws its light the way it is named', () => {
@@ -38,14 +65,22 @@ test('the grazer stops above the control panel', () => {
   }
 });
 
-test('phone bars stay on screen and above the letters', () => {
-  assert.ok(PHONE.width < PHONE_WIDTH);
-  const { a, b } = ends(PHONE, 0);
-  assert.ok(Math.max(a[1], b[1]) < PHONE.lettersTop);
-  for (const index of [0, 1, 2]) {
-    const bar = ends(PHONE, index);
-    for (const [x, y] of [bar.a, bar.b]) assert.ok(x >= 0 && x <= PHONE.width && y >= 0 && y <= PHONE.height);
+test('phone bars stay on screen and above the letters, upright and on its side', () => {
+  for (const input of [PHONE, SIDEWAYS]) {
+    const { a, b } = ends(input, 0);
+    assert.ok(Math.max(a[1], b[1]) < input.lettersTop);
+    for (const index of [0, 1, 2]) {
+      const bar = ends(input, index);
+      for (const [x, y] of [bar.a, bar.b]) assert.ok(x >= 0 && x <= input.width && y >= 0 && y <= input.height);
+    }
   }
+});
+
+test('tells the three layouts apart', () => {
+  assert.equal(layoutFor(390, 844), 'phone');
+  assert.equal(layoutFor(768, 1024), 'phone');
+  assert.equal(layoutFor(932, 430), 'low');
+  assert.equal(layoutFor(1024, 768), 'desk');
 });
 
 test('finds the nearest spot on a bar, including past its ends', () => {

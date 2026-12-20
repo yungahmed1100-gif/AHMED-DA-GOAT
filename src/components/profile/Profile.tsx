@@ -11,11 +11,11 @@ import { Skills } from './Skills';
 export function Profile() {
   const { title, name, role, location, summary, ambition, links } = profile;
   return (
-    <section id="profile" aria-labelledby="profile-title" className="sheet sheet-lap bg-chalk px-5 pt-24 pb-32 text-deep min-[860px]:px-10 min-[860px]:pt-36 min-[860px]:pb-44">
-      <div className="mx-auto max-w-[1360px]">
+    <section id="profile" aria-labelledby="profile-title" className="sheet sheet-lap sheet-pad bg-chalk text-deep">
+      <div className="measure">
         <header>
           <RevealTitle id="profile-title" className="title-1 text-berry">{title}</RevealTitle>
-          <div className="mt-12 grid gap-10 lg:mt-16 lg:grid-cols-[2.6fr_1fr] lg:gap-16">
+          <div className="mt-8 grid gap-10 lg:mt-16 lg:grid-cols-[2.6fr_1fr] lg:gap-16">
             <div>
               <Reveal as="p" index={1} className="max-w-[21em] font-label text-[clamp(34px,4.3vw,68px)] leading-[1.04] text-pretty">{summary}</Reveal>
               <Reveal as="p" index={2} className="mt-8 max-w-[22em] text-lead text-pretty">{ambition}</Reveal>
@@ -39,7 +39,7 @@ export function Profile() {
           </div>
         </header>
 
-        <div className="mt-24 flex flex-col gap-24 min-[860px]:mt-32 min-[860px]:gap-32">
+        <div className="mt-16 flex flex-col gap-16 min-[860px]:mt-32 min-[860px]:gap-32">
           <Commitments />
           <Proofs />
           <Experience />

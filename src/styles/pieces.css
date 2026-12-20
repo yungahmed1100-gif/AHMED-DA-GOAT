@@ -28,6 +28,23 @@
   box-shadow: 0 -10px 40px rgb(16 34 45 / 0.16);
 }
 
+/* Room inside a sheet. The lower edge also has to make up for the sheet that lies over it. */
+.sheet-pad {
+  padding: 5rem max(20px, env(safe-area-inset-right)) 6rem max(20px, env(safe-area-inset-left));
+}
+
+@media (min-width: 860px) and (min-height: 500px) {
+  .sheet-pad {
+    padding: 9rem 40px 11rem;
+  }
+}
+
+/* The middle of every sheet. */
+.measure {
+  max-width: 1360px;
+  margin-inline: auto;
+}
+
 .sheet-lap {
   margin-top: calc(-1 * var(--sheet-radius));
 }
@@ -185,5 +202,18 @@
 
   .certificate:hover .lift {
     transform: translateY(-6px);
+  }
+}
+
+/* On phones these lie in a row that is swiped, with the next one showing at the edge of the screen. */
+@media (max-width: 639px) {
+  .swipe-row {
+    display: flex;
+    margin: -8px -20px -24px;
+    padding: 8px 20px 24px;
+    overflow-x: auto;
+    scroll-padding-inline: 20px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
   }
 }
